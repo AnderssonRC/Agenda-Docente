@@ -42,6 +42,24 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/usuarios/$(uid)).data.aprobado == true;
     }
 
+    // ---- Proyección para estudiantes (enlace temporal) ----
+    // proyecciones/{codigo}: copia de lo que se proyecta de una clase.
+    // Cualquiera con el enlace (código aleatorio de 20 caracteres) puede LEERLO,
+    // sin cuenta; nadie puede listarlos salvo el dueño. Solo el docente dueño
+    // y aprobado lo crea, cambia o borra. Se borra al terminar la proyección.
+    match /proyecciones/{codigo} {
+      allow get: if true;
+      allow list: if request.auth != null && resource.data.dueno == request.auth.uid;
+      allow create: if request.auth != null
+        && codigo.size() >= 16
+        && request.resource.data.dueno == request.auth.uid
+        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.aprobado == true;
+      allow update: if request.auth != null
+        && resource.data.dueno == request.auth.uid
+        && request.resource.data.dueno == resource.data.dueno;
+      allow delete: if request.auth != null && resource.data.dueno == request.auth.uid;
+    }
+
     // Todo lo demás queda denegado por defecto.
   }
 }

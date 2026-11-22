@@ -19,17 +19,17 @@ TÍTULO: título corto de la clase
 OBJETIVO: objetivo de aprendizaje en una o dos frases
 PALABRAS CLAVE: palabra1, palabra2, palabra3, palabra4
 DESCRIPCIÓN: de qué trata la clase y cómo se conduce (un párrafo)
-MOMENTO: Inicio | 10 min
+MOMENTO: Proyección | 10 min
 qué hace el docente y qué hacen los estudiantes
-MOMENTO: Desarrollo | 30 min
+MOMENTO: Construcción | 30 min
 qué hace el docente y qué hacen los estudiantes
-MOMENTO: Cierre | 10 min
+MOMENTO: Recuerdo (materialización) | 10 min
 qué hace el docente y qué hacen los estudiantes
 CONTENIDO: conceptos, definiciones, ejemplos o preguntas que se proyectarán
 RECORDAR: materiales o tareas que el docente debe tener presentes
 RECURSOS: enlaces útiles, uno por línea (solo si existen de verdad)
 
-Puedes usar más o menos momentos (por ejemplo Exploración, Estructuración, Transferencia, Evaluación).`;
+Usa estos tres momentos en este orden: 1) Proyección, 2) Construcción y 3) Recuerdo (materialización).`;
 }
 
 const SECCIONES = [
@@ -43,7 +43,7 @@ const SECCIONES = [
   ["momentos", /^(?:momentos(?:\s+de\s+la\s+clase)?|secuencia\s+did[aá]ctica|estructura\s+de\s+la\s+clase)$/i]
 ];
 
-const NOMBRES_MOMENTO = "inicio|apertura|exploraci[oó]n|motivaci[oó]n|activaci[oó]n(?:\\s+de\\s+saberes(?:\\s+previos)?)?|saberes\\s+previos|desarrollo|estructuraci[oó]n|conceptualizaci[oó]n|pr[aá]ctica|ejercitaci[oó]n|transferencia|aplicaci[oó]n|cierre|evaluaci[oó]n|socializaci[oó]n|retroalimentaci[oó]n|reflexi[oó]n|consolidaci[oó]n|plenaria";
+const NOMBRES_MOMENTO = "proyecci[oó]n|construcci[oó]n|recuerdo|materializaci[oó]n|inicio|apertura|exploraci[oó]n|motivaci[oó]n|activaci[oó]n(?:\\s+de\\s+saberes(?:\\s+previos)?)?|saberes\\s+previos|desarrollo|estructuraci[oó]n|conceptualizaci[oó]n|pr[aá]ctica|ejercitaci[oó]n|transferencia|aplicaci[oó]n|cierre|evaluaci[oó]n|socializaci[oó]n|retroalimentaci[oó]n|reflexi[oó]n|consolidaci[oó]n|plenaria";
 const RE_MOMENTO_NOMBRADO = new RegExp("^(?:momento\\s*\\d*\\s*[:.\\-–—]?\\s*)?(" + NOMBRES_MOMENTO + ")\\b(.*)$", "i");
 const RE_MINUTOS = /(\d{1,3})\s*(?:min(?:utos|s)?\.?|')/i;
 
@@ -65,7 +65,8 @@ function partirMomento(cabeza) {
   const mm = c.match(RE_MINUTOS) || texto.match(/^\(?\s*(\d{1,3})\s*min/i);
   const minutos = mm ? mm[1] : "";
   if (!(c.match(RE_MINUTOS)) && mm) texto = texto.replace(/^\(?\s*\d{1,3}\s*min(?:utos|s)?\.?\s*\)?\s*[-–—|:]?\s*/i, "");
-  const nombre = c.replace(RE_MINUTOS, "").replace(/[|()[\]–—\-]+/g, " ").replace(/^\s*momento\s*\d*\s*[:.]?\s*/i, "").replace(/\s+/g, " ").trim();
+  // Conserva paréntesis con texto, p. ej. "Recuerdo (materialización)"; quita los que quedan vacíos.
+  const nombre = c.replace(RE_MINUTOS, "").replace(/\(\s*\)/g, " ").replace(/[|[\]–—\-]+/g, " ").replace(/^\s*momento\s*\d*\s*[:.]?\s*/i, "").replace(/\s+/g, " ").trim();
   return { nombre: nombre ? nombre.charAt(0).toUpperCase() + nombre.slice(1) : "", minutos, texto };
 }
 

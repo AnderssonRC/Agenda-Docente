@@ -7,6 +7,7 @@ import {
   ModuleHeader, Tabs, Cargando, construirGrafico, MiniChart
 } from "../ui.js";
 import { PanelCtx } from "../panel.js";
+import { confirmar } from "../dialogo.js";
 
 const TEMA = {
   header: "oklch(26% 0.05 25)", acento: "oklch(52% 0.19 25)",
@@ -114,16 +115,16 @@ export default class Seguimiento extends Component {
     this.setState({ estudiantes: nuevos, estModalOpen: false });
     saveList(K.estudiantes, nuevos);
   };
-  eliminarEstudiante(id) {
-    if (!confirm("¿Eliminar este estudiante y su historial?")) return;
+  async eliminarEstudiante(id) {
+    if (!(await confirmar({ titulo: "¿Eliminar este estudiante?", mensaje: "También se borra su historial. Esta acción no se puede deshacer.", aceptar: "Eliminar", peligro: true }))) return;
     const estudiantes = this.state.estudiantes.filter(e => e.id !== id);
     const situaciones = this.state.situaciones.filter(s => s.estudianteId !== id);
     this.setState({ estudiantes, situaciones, viewingId: null });
     saveList(K.estudiantes, estudiantes);
     saveList(K.situaciones, situaciones);
   }
-  reiniciarHistorial(id) {
-    if (!confirm("¿Borrar todo el historial de situaciones de este estudiante?")) return;
+  async reiniciarHistorial(id) {
+    if (!(await confirmar({ titulo: "¿Borrar el historial?", mensaje: "Se borran todas las situaciones registradas de este estudiante.", aceptar: "Borrar historial", peligro: true }))) return;
     const situaciones = this.state.situaciones.filter(s => s.estudianteId !== id);
     this.setState({ situaciones });
     saveList(K.situaciones, situaciones);

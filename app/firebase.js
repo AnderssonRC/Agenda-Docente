@@ -23,7 +23,7 @@ export {
 
 export {
   doc, getDoc, setDoc, updateDoc, deleteDoc,
-  collection, getDocs, onSnapshot
+  collection, getDocs, onSnapshot, query, where, arrayUnion, arrayRemove
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {

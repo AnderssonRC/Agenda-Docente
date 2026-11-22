@@ -39,6 +39,8 @@ export const MODULOS = [
 export const RUTAS = {
   "": { titulo: "Agenda Docente", cargar: () => import("./vistas/inicio.js") },
   admin: { titulo: "Administración · Agenda Docente", soloAdmin: true, cargar: () => import("./vistas/admin.js") },
-  login: { titulo: "Agenda Docente · Ingreso", cargar: () => import("./vistas/login.js") }
+  login: { titulo: "Agenda Docente · Ingreso", cargar: () => import("./vistas/login.js") },
+  // Mando externo de la proyección para estudiantes (#/mando?c=CODIGO).
+  mando: { titulo: "Mando de proyección · Agenda Docente", cargar: () => import("./vistas/mando.js") }
 };
 for (const m of MODULOS) RUTAS[m.ruta] = { titulo: m.titulo + " · Agenda Docente", cargar: m.cargar };

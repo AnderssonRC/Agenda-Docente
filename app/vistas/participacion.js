@@ -7,6 +7,7 @@ import {
   ModuleHeader, Tabs, Cargando, construirGrafico, MiniChart
 } from "../ui.js";
 import { PanelCtx } from "../panel.js";
+import { confirmar } from "../dialogo.js";
 
 const TEMA = {
   header: "oklch(28% 0.06 240)", acento: "oklch(60% 0.16 235)",
@@ -101,8 +102,8 @@ export default class Participacion extends Component {
     saveList(K.registros, registros);
   }
 
-  reiniciarPuntos(estudianteId) {
-    if (!confirm("¿Reiniciar los puntos de este estudiante a 0? Se borrará su historial y gráfico.")) return;
+  async reiniciarPuntos(estudianteId) {
+    if (!(await confirmar({ titulo: "¿Reiniciar los puntos a 0?", mensaje: "Se borrará el historial y el gráfico de este estudiante.", aceptar: "Reiniciar", peligro: true }))) return;
     const estudiantes = this.state.estudiantes.map(e => e.id === estudianteId ? { ...e, puntosTotales: 0 } : e);
     const registros = this.state.registros.filter(r => r.estudianteId !== estudianteId);
     this.setState({ estudiantes, registros });
@@ -110,8 +111,8 @@ export default class Participacion extends Component {
     saveList(K.registros, registros);
   }
 
-  eliminarEstudiante(id) {
-    if (!confirm("¿Eliminar este estudiante y su historial de puntos?")) return;
+  async eliminarEstudiante(id) {
+    if (!(await confirmar({ titulo: "¿Eliminar este estudiante?", mensaje: "También se borra su historial de puntos. Esta acción no se puede deshacer.", aceptar: "Eliminar", peligro: true }))) return;
     const estudiantes = this.state.estudiantes.filter(e => e.id !== id);
     const registros = this.state.registros.filter(r => r.estudianteId !== id);
     this.setState({ estudiantes, registros, viewingId: null });

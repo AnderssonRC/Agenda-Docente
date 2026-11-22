@@ -5,6 +5,7 @@ import { html, useState, useEffect } from "../lib.js";
 import { db, doc, collection, getDocs, updateDoc, deleteDoc } from "../firebase.js";
 import { cerrarSesion } from "../session.js";
 import { css } from "../ui.js";
+import { confirmar } from "../dialogo.js";
 
 css("v-admin", `
   .adm{
@@ -80,7 +81,7 @@ export default function Admin({ sesion }) {
     const ref = doc(db, "usuarios", uid);
     try {
       if (act === "eliminar") {
-        if (!confirm("¿Eliminar el perfil de este docente? Esto quita su acceso. (Su cuenta de inicio de sesión debe borrarse aparte desde la consola de Firebase.)")) return;
+        if (!(await confirmar({ titulo: "¿Eliminar el perfil de este docente?", mensaje: "Esto quita su acceso. Su cuenta de inicio de sesión debe borrarse aparte desde la consola de Firebase.", aceptar: "Eliminar perfil", peligro: true }))) return;
         setOcupado(uid);
         await deleteDoc(ref);
       } else {
