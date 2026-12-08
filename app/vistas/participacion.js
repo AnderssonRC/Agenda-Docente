@@ -146,7 +146,7 @@ export default class Participacion extends Component {
 <div style="min-height:100vh;background:oklch(96% 0.02 230);display:flex;flex-direction:column;">
 
   ${v("encabezado") && html`
-  <${ModuleHeader} tema=${TEMA} titulo="Participación de Clase">
+  <${ModuleHeader} tema=${TEMA} titulo="Participación de Clase" compacto>
     <button onClick=${this.openEstModal} class="h-bg" style="padding:9px 16px;border-radius:8px;border:none;background:oklch(60% 0.16 235);--hbg:oklch(68% 0.16 235);color:oklch(15% 0.03 240);font-size:13.5px;font-weight:700;cursor:pointer;flex-shrink:0;">+ Estudiante</button>
   <//>`}
 

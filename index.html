@@ -26,7 +26,7 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
-<link rel="preload" as="image" href="logo-192.png">
+<link rel="preload" as="image" href="logo-512.png" fetchpriority="high">
 
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
@@ -43,15 +43,38 @@
   .h-bg:hover{background:var(--hbg)!important;}
   .h-b:hover{border-color:var(--hb)!important;}
   .h-u:hover{text-decoration:underline;}
+
+  /* Pantalla de bienvenida: se ve al instante y main.js la retira cuando la app está lista */
+  #arranque{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,3.5vh,30px);padding:24px;box-sizing:border-box;text-align:center;
+    background:radial-gradient(ellipse at 50% 42%, oklch(98% 0.02 75) 0%, oklch(95% 0.018 70) 55%, oklch(91% 0.025 60) 100%);transition:opacity .5s ease, visibility .5s;}
+  #arranque.fuera{opacity:0;visibility:hidden;}
+  #arranque .logo{width:min(58vw,40vh,300px);height:auto;filter:drop-shadow(0 18px 30px oklch(35% 0.08 45 / .35));animation:arr-logo .9s cubic-bezier(.2,.8,.2,1) both;}
+  #arranque .bienvenida{margin:0;max-width:30ch;font-family:'Fraunces',Georgia,serif;font-size:clamp(19px,2.8vw,26px);font-weight:600;line-height:1.35;color:oklch(30% 0.05 45);animation:arr-sube .8s .35s ease both;}
+  #arranque .bienvenida em{font-style:italic;color:oklch(48% 0.12 55);}
+  #arranque .creditos{margin:0;font-size:13px;letter-spacing:.02em;color:oklch(48% 0.03 55);animation:arr-sube .8s .6s ease both;}
+  #arranque .creditos b{font-weight:700;color:oklch(36% 0.05 45);}
+  @keyframes arr-logo{from{opacity:0;transform:scale(.86) translateY(10px);}to{opacity:1;transform:none;}}
+  @keyframes arr-sube{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+  #arranque .carga{display:flex;flex-direction:column;align-items:center;gap:9px;width:min(240px,70vw);animation:arr-sube .8s .8s ease both;}
+  #arranque .barra{width:100%;height:5px;border-radius:99px;background:oklch(87% 0.02 60);overflow:hidden;}
+  #arranque .barra span{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg, oklch(55% 0.12 50), oklch(72% 0.14 70));transition:width .35s ease;}
+  #arranque .estado{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;letter-spacing:.06em;color:oklch(45% 0.04 50);}
+  #arranque .estado::after{content:"";display:inline-block;width:1.4em;text-align:left;animation:arr-puntos 1.2s steps(4,end) infinite;}
+  @keyframes arr-puntos{0%{content:"";}25%{content:".";}50%{content:"..";}75%{content:"...";}}
+  @media (prefers-reduced-motion: reduce){#arranque .logo,#arranque .bienvenida,#arranque .creditos,#arranque .carga{animation:none;}}
 </style>
 </head>
 <body>
-  <div id="app">
-    <!-- Pantalla de carga: se ve al instante mientras arranca la app -->
-    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;">
-      <img src="logo-192.png" alt="" style="width:64px;height:64px;border-radius:16px;opacity:.85;">
+  <div id="arranque" role="status" aria-label="Cargando Agenda Docente">
+    <img class="logo" src="logo-512.png" alt="Agenda Docente">
+    <p class="bienvenida">Bienvenido <em>Artesano</em>, tu aula, tu soberanía y la de tus educandos.</p>
+    <p class="creditos">Creado por: <b>Res Cogitans</b> y <b>Mg. Andersson Cortes</b></p>
+    <div class="carga">
+      <div class="barra" role="progressbar" aria-label="Progreso de carga" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="arranque-barra"></span></div>
+      <span class="estado" id="arranque-estado">Cargando</span>
     </div>
   </div>
+  <div id="app"></div>
   <noscript><p style="text-align:center;font-family:sans-serif;">Agenda Docente necesita JavaScript activado.</p></noscript>
   <script type="module" src="app/main.js"></script>
 </body>

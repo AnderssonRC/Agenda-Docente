@@ -8,7 +8,7 @@ import { html, Component, createRef } from "../lib.js";
 import { watch, saveList } from "../data.js";
 import { uid, todayLocal, enFondo, css, ModuleHeader, Cargando } from "../ui.js";
 import { PanelCtx } from "../panel.js";
-import { escapar, parsearIA, promptIA } from "./clases-ia.js";
+import { escapar, parsearIA, promptIA, promptSemanaIA, parsearSemanaIA, fechaConDia, DIAS_SEMANA } from "./clases-ia.js";
 import { confirmar, avisar, pedirTexto, notificar, lugar, copiarConAviso } from "../dialogo.js";
 import { Medio, VisorImagen, partirMedios, htmlMedio, esURL } from "./medios.js";
 import {
@@ -299,6 +299,7 @@ export default class Clases extends Component {
     menu: null,             // "c:<curso>" | "m:<id>"
     actModalOpen: false, editingId: null, form: blankForm(),
     iaAbierto: false, iaTexto: "", iaAviso: "",
+    iaModo: "clase", iaSemana: "", iaDias: [], iaTema: "", iaSemanaTexto: "", iaSemanaRes: null,
     materiaModal: null,     // { editId, nombre, curso, color }
     cursoModal: null,       // { original, nombre, color, notas, foco }
     viewingId: null, verRecordar: false, momento: 0,
@@ -759,6 +760,68 @@ export default class Clases extends Component {
     }, () => this.cargarEditores());
   };
 
+  /* ----- importar con IA: planeación semanal ----- */
+  abrirIA = () => {
+    if (this.state.iaAbierto) { this.setState({ iaAbierto: false }); return; }
+    const lunes = lunesDe(this.state.form.fecha || todayLocal()) || lunesDe(todayLocal());
+    this.setState(st => ({
+      iaAbierto: true, iaModo: st.iaModo || "clase", iaSemana: lunes,
+      iaDias: [0, 1, 2, 3, 4].map(i => sumarDias(lunes, i)), iaSemanaTexto: "", iaSemanaRes: null
+    }));
+  };
+  moverSemana(d) {
+    this.setState(st => ({
+      iaSemana: sumarDias(st.iaSemana, 7 * d),
+      iaDias: st.iaDias.map(f => sumarDias(f, 7 * d)),  // conserva los mismos días de la semana
+      iaSemanaRes: null
+    }));
+  }
+  toggleDiaIA(f) {
+    this.setState(st => ({ iaDias: st.iaDias.includes(f) ? st.iaDias.filter(x => x !== f) : [...st.iaDias, f].sort(), iaSemanaRes: null }));
+  }
+  textoPromptSemana() {
+    const f = this.state.form;
+    const m = this.state.materias.find(x => x.id === f.materiaId);
+    return promptSemanaIA(m ? m.nombre : "", m ? nombreCurso(cursoDe(m)) : "", this.state.iaTema, this.state.iaDias.slice().sort());
+  }
+  copiarPromptSemana = (e) => {
+    const ancla = lugar(e);
+    if (!this.state.iaDias.length) { notificar("Elige al menos un día de la semana", ancla, "error"); return; }
+    copiarConAviso(this.textoPromptSemana(), ancla, "Instrucción de la semana");
+  };
+  leerSemanaIA = (e) => {
+    const ancla = lugar(e);
+    const res = parsearSemanaIA(this.state.iaSemanaTexto, this.state.iaDias.slice().sort());
+    if (!res.length) {
+      notificar("No se reconoció ninguna clase en la respuesta", ancla, "error");
+      this.setState({ iaSemanaRes: null });
+      return;
+    }
+    this.setState({ iaSemanaRes: res });
+    notificar(res.length + " clase" + (res.length !== 1 ? "s" : "") + " reconocida" + (res.length !== 1 ? "s" : "") + ": revisa y guarda", ancla);
+  };
+  guardarSemanaIA = (e) => {
+    const ancla = lugar(e);
+    const { form, iaSemanaRes } = this.state;
+    if (!form.materiaId) { notificar("Elige la asignatura antes de guardar", ancla, "error"); return; }
+    const validas = (iaSemanaRes || []).filter(c => c.fecha);
+    if (!validas.length) { notificar("Ninguna clase tiene fecha asignada", ancla, "error"); return; }
+    const nuevas = validas.map(r => ({
+      ...blankForm(), id: uid(), materiaId: form.materiaId, fecha: r.fecha, estado: "Planeada",
+      titulo: r.titulo || "Clase del " + fechaCorta(r.fecha),
+      objetivo: r.objetivo, keywords: r.keywords,
+      momentos: r.momentos.map(m => ({ id: uid(), ...m })),
+      descripcion: r.descripcion ? escapar(r.descripcion) : "",
+      contenido: r.contenido ? escapar(r.contenido) : "",
+      recordar: r.recordar, archivos: r.recursos
+    }));
+    const actividades = [...this.state.actividades, ...nuevas];
+    this.setState({ actividades, actModalOpen: false, iaAbierto: false, iaSemanaTexto: "", iaSemanaRes: null });
+    saveList("actividades", actividades);
+    const sinFecha = (iaSemanaRes || []).length - validas.length;
+    notificar(nuevas.length + " clase" + (nuevas.length !== 1 ? "s" : "") + " de la semana guardada" + (nuevas.length !== 1 ? "s" : "") + (sinFecha ? " · " + sinFecha + " sin fecha no se guardó" : ""), ancla, sinFecha ? "info" : "ok");
+  };
+
   /* ----- editores de texto (descripción y contenido) ----- */
   onEditor(campo, ref) { if (ref.current) this.setField(campo, ref.current.innerHTML); }
   formato(e, ref, campo, comando, valor) {
@@ -1037,8 +1100,8 @@ export default class Clases extends Component {
 <div class="dc-raiz" style="min-height:100vh;background:${FONDO};display:flex;flex-direction:column;">
 
   ${v("encabezado") && html`
-  <${ModuleHeader} tema=${TEMA} titulo="Diseño de Clase">
-    <button onClick=${() => this.setState(st => ({ showRealizadas: !st.showRealizadas }))} style="display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1.5px dashed ${s.showRealizadas ? "oklch(55% 0.08 145)" : "oklch(50% 0.02 60 / 0.4)"};background:${s.showRealizadas ? "oklch(35% 0.06 145 / 0.35)" : "transparent"};color:${s.showRealizadas ? "oklch(85% 0.05 145)" : "oklch(75% 0.015 60)"};font-size:13px;font-weight:600;cursor:pointer;flex-shrink:0;">${s.showRealizadas ? "Ocultar realizadas" : "Ver realizadas"}</button>
+  <${ModuleHeader} tema=${TEMA} titulo="Diseño de Clase" compacto>
+    <button onClick=${() => this.setState(st => ({ showRealizadas: !st.showRealizadas }))} style="align-self:flex-end;margin-bottom:-14px;display:flex;align-items:center;padding:4px 9px;border-radius:7px 7px 0 0;border:1px dashed ${s.showRealizadas ? "oklch(55% 0.08 145)" : "oklch(50% 0.02 60 / 0.4)"};border-bottom:none;background:${s.showRealizadas ? "oklch(35% 0.06 145 / 0.35)" : "transparent"};color:${s.showRealizadas ? "oklch(85% 0.05 145)" : "oklch(75% 0.015 60)"};font-size:11px;font-weight:600;white-space:nowrap;cursor:pointer;flex-shrink:0;font-family:inherit;">${s.showRealizadas ? "Ocultar realizadas" : "Ver realizadas"}</button>
   <//>`}
 
   <div class="dc-cuerpo">
@@ -1075,7 +1138,7 @@ export default class Clases extends Component {
               </div>
             </div>
           </div>
-          ${this.renderSelectorPeriodo(periodo, hoy)}
+          ${(s.periodos.length > 0 || !verBarra) && this.renderSelectorPeriodo(periodo, hoy)}
         </div>
         ${periodo && estadoPeriodo(periodo, hoy) !== "actual" && s.view !== "hoy" && html`
           <div role="status" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-6px 0 16px;padding:10px 14px;border-radius:11px;background:color-mix(in oklab, ${periodo.color} 12%, ${PAPEL});border:1px solid color-mix(in oklab, ${periodo.color} 35%, ${BORDE});font-size:13px;color:${TINTA};">
@@ -1243,7 +1306,10 @@ export default class Clases extends Component {
         <div style="${SECCION}display:flex;align-items:center;gap:6px;">${I.calendario} Bimestres</div>
         <button onClick=${() => this.abrirPeriodoModal()} title="Nuevo bimestre" style="border:none;background:transparent;color:${ACENTO};font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;padding:4px 6px;border-radius:6px;">+ Bimestre</button>
       </div>
-      ${!orden.length && html`<div style="font-size:12px;color:${TINTA3};line-height:1.45;margin:0 6px 4px;">Crea tus periodos con inicio y cierre. Las clases se ordenan solas por fecha y al terminar quedan guardadas.</div>`}
+      ${!orden.length && html`
+        <button onClick=${() => this.abrirPeriodoModal()} title="Crea tus periodos académicos con fecha de inicio y cierre"
+          style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin:2px 0 6px;padding:9px 12px;border-radius:9px;border:1.5px dashed oklch(78% 0.03 60);background:transparent;color:${ACENTO};font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">${I.calendario} + Crear bimestre</button>
+        <div style="font-size:12px;color:${TINTA3};line-height:1.45;margin:0 6px 4px;">Crea tus periodos con inicio y cierre. Las clases se ordenan solas por fecha y al terminar quedan guardadas.</div>`}
       ${vigentes.map(fila)}
       ${terminados.length > 0 && html`
         <button onClick=${() => this.setState(st => ({ verTerminados: !st.verTerminados }))} aria-expanded=${s.verTerminados}
@@ -1393,6 +1459,130 @@ export default class Clases extends Component {
     </div>`;
   }
 
+  /* ----- calendario de clases planificadas (panel derecho) -----
+   * En un curso muestra todas sus clases, de todas sus asignaturas, aunque se
+   * esté filtrando una; en "Hoy", las de todos los cursos. Cada clase lleva el
+   * color de su asignatura. Al tocar un día, se agranda y debajo salen sus clases. */
+  renderCalendario(hoy) {
+    const s = this.state;
+    const modo = s.calModo || "semana";
+    const ref = s.calRef || hoy;
+    const ids = s.view === "hoy" ? null : new Set(s.materias.filter(m => cursoDe(m) === s.view).map(m => m.id));
+    const porDia = {};
+    s.actividades.forEach(a => {
+      if (!a.fecha || (ids && !ids.has(a.materiaId))) return;
+      (porDia[a.fecha] = porDia[a.fecha] || []).push(a);
+    });
+    const materia = (id) => s.materias.find(m => m.id === id);
+    const colorDe = (a) => (materia(a.materiaId) || {}).color || TINTA3;
+
+    // Días a mostrar
+    let dias, titulo;
+    const MESES_L = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+    if (modo === "mes") {
+      const [y, m] = ref.split("-").map(Number);
+      const primero = y + "-" + String(m).padStart(2, "0") + "-01";
+      const inicio = lunesDe(primero);
+      const ultimo = sumarDias(m === 12 ? (y + 1) + "-01-01" : y + "-" + String(m + 1).padStart(2, "0") + "-01", -1);
+      const semanas = Math.ceil((diasEntre(inicio, ultimo) + 1) / 7);
+      dias = Array.from({ length: semanas * 7 }, (_, i) => sumarDias(inicio, i));
+      titulo = MESES_L[m - 1].charAt(0).toUpperCase() + MESES_L[m - 1].slice(1) + " " + y;
+    } else {
+      const lunes = lunesDe(ref);
+      dias = Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i));
+      const a = partesFecha(dias[0]), b = partesFecha(dias[6]);
+      titulo = a.dia + (a.mes !== b.mes ? " " + a.mes : "") + " – " + b.dia + " " + b.mes;
+    }
+    const mesRef = ref.slice(0, 7);
+    const mover = (d) => {
+      let nueva;
+      if (modo === "mes") {
+        const [y, m] = ref.split("-").map(Number);
+        const t = new Date(y, m - 1 + d, 1);
+        nueva = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-01";
+      } else nueva = sumarDias(ref, 7 * d);
+      this.setState({ calRef: nueva, calDia: null });
+    };
+    const enHoy = modo === "mes" ? mesRef === hoy.slice(0, 7) : lunesDe(ref) === lunesDe(hoy);
+    const sel = s.calDia;
+    const delDia = sel ? (porDia[sel] || []).slice().sort((x, y) => (nombreMateria(materia(x.materiaId) || {}) || "").localeCompare(nombreMateria(materia(y.materiaId) || {}) || "")) : [];
+    const totalVisible = dias.reduce((n, d) => n + (modo === "mes" && d.slice(0, 7) !== mesRef ? 0 : (porDia[d] || []).length), 0);
+    const BTN_NAV = "width:28px;height:28px;border-radius:7px;border:1px solid " + BORDE + ";background:" + PAPEL + ";color:" + TINTA2 + ";cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;flex:none;";
+    const flecha = (d) => html`<button type="button" onClick=${() => mover(d)} aria-label=${(d < 0 ? "Anterior " : "Siguiente ") + (modo === "mes" ? "mes" : "semana")} style=${BTN_NAV}>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d=${d < 0 ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"} stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+
+    const celda = (d, i) => {
+      const lista = porDia[d] || [];
+      const fuera = modo === "mes" && d.slice(0, 7) !== mesRef;
+      const on = sel === d, esHoy = d === hoy, finde = i % 7 >= 5;
+      const p = partesFecha(d);
+      const pendientes = lista.filter(a => a.estado === "Planeada").length;
+      const etiqueta = fechaConDia(d) + (lista.length ? " · " + lista.length + " clase" + (lista.length !== 1 ? "s" : "") : " · sin clases");
+      return html`<button key=${d} type="button" onClick=${() => this.setState({ calDia: on ? null : d })} aria-pressed=${on} aria-label=${etiqueta} title=${etiqueta}
+        style="position:relative;z-index:${on ? 2 : 1};min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:${modo === "mes" ? "5px 1px 6px" : "7px 2px 8px"};min-height:${modo === "mes" ? 40 : 74}px;border-radius:9px;cursor:pointer;font-family:inherit;
+          border:1.5px solid ${on ? ACENTO : esHoy ? "oklch(70% 0.08 45)" : "transparent"};
+          background:${on ? PAPEL : lista.length ? "oklch(95% 0.02 65)" : "transparent"};
+          opacity:${fuera ? 0.38 : 1};transform:${on ? "scale(1.14)" : "none"};box-shadow:${on ? "0 6px 16px oklch(30% 0.05 45 / 0.22)" : "none"};transition:transform .15s ease, box-shadow .15s ease;">
+        ${modo === "semana" && html`<span style="font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:${finde ? TINTA3 : TINTA2};">${DIAS_SEMANA[i % 7].slice(0, 2)}</span>`}
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:${modo === "mes" ? 12.5 : 15}px;font-weight:${esHoy || lista.length ? 700 : 500};line-height:1;color:${esHoy ? ACENTO : finde ? TINTA3 : TINTA};">${p.dia}</span>
+        ${lista.length > 0 && (modo === "semana"
+          ? html`<span style="display:flex;flex-direction:column;gap:2px;width:100%;padding:0 3px;box-sizing:border-box;">
+              ${lista.slice(0, 3).map(a => html`<span key=${a.id} style="height:5px;border-radius:3px;background:${colorDe(a)};opacity:${a.estado === "Realizada" ? 0.45 : 1};"></span>`)}
+              ${lista.length > 3 && html`<span style="font-size:9px;color:${TINTA3};line-height:1;">+${lista.length - 3}</span>`}
+            </span>`
+          : html`<span style="display:flex;gap:2px;justify-content:center;flex-wrap:wrap;max-width:100%;">
+              ${lista.slice(0, 3).map(a => html`<span key=${a.id} style="width:5px;height:5px;border-radius:50%;background:${colorDe(a)};opacity:${a.estado === "Realizada" ? 0.45 : 1};"></span>`)}
+            </span>`)}
+        ${pendientes > 0 && d < hoy && html`<span title="Pendientes sin marcar" style="position:absolute;top:3px;right:4px;width:5px;height:5px;border-radius:50%;background:oklch(58% 0.17 35);"></span>`}
+      </button>`;
+    };
+
+    return html`
+      <div style="${TARJETA}padding:14px 14px 12px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <div style="${SECCION}flex:1;">Calendario</div>
+          <div role="tablist" aria-label="Vista del calendario" style="display:flex;gap:2px;padding:2px;border-radius:8px;background:oklch(93% 0.014 65);">
+            ${[["semana", "Semana"], ["mes", "Mes"]].map(([k, t]) => html`
+              <button key=${k} type="button" role="tab" aria-selected=${modo === k} onClick=${() => this.setState({ calModo: k, calDia: null })}
+                style="padding:4px 9px;border-radius:6px;border:none;background:${modo === k ? PAPEL : "transparent"};color:${modo === k ? TINTA : TINTA3};font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:${modo === k ? "0 1px 2px oklch(20% 0.02 50 / 0.12)" : "none"};">${t}</button>`)}
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+          ${flecha(-1)}
+          <div style="flex:1;text-align:center;min-width:0;">
+            <div style="font-family:'Fraunces',serif;font-size:14.5px;font-weight:600;color:${TINTA};">${titulo}</div>
+            <div style="font-size:10.5px;color:${TINTA3};">${totalVisible} clase${totalVisible !== 1 ? "s" : ""}${!enHoy ? html` · <a onClick=${() => this.setState({ calRef: hoy, calDia: null })} class="h-u" style="color:${ACENTO};font-weight:700;cursor:pointer;">ir a hoy</a>` : ""}</div>
+          </div>
+          ${flecha(1)}
+        </div>
+        ${modo === "mes" && html`
+          <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-bottom:2px;">
+            ${DIAS_SEMANA.map((n, i) => html`<div key=${n} style="text-align:center;font-size:9.5px;font-weight:700;text-transform:uppercase;color:${i >= 5 ? TINTA3 : TINTA2};">${n.charAt(0)}</div>`)}
+          </div>`}
+        <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:${modo === "mes" ? 2 : 3}px;">
+          ${dias.map(celda)}
+        </div>
+
+        ${sel && html`
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid ${BORDE};">
+            <div style="font-size:12px;font-weight:700;color:${TINTA2};margin-bottom:7px;">${sel === hoy ? "Hoy · " : ""}${(f => f.charAt(0).toUpperCase() + f.slice(1))(fechaConDia(sel).replace(/ de \d{4}$/, ""))}</div>
+            ${delDia.length ? delDia.map(a => {
+              const m = materia(a.materiaId), hecha = a.estado === "Realizada";
+              return html`<div key=${a.id} onClick=${() => this.abrirPresentacion(a.id)} role="button" tabindex="0" onKeyDown=${(e) => { if (e.key === "Enter") this.abrirPresentacion(a.id); }}
+                class="h-bg" style="--hbg:oklch(95% 0.02 65);display:flex;gap:9px;align-items:flex-start;padding:7px 8px;border-radius:8px;cursor:pointer;">
+                <span style="width:4px;align-self:stretch;border-radius:2px;background:${m ? m.color : TINTA3};flex:none;"></span>
+                <span style="flex:1;min-width:0;">
+                  <span style="display:block;font-family:'Fraunces',serif;font-size:14px;font-weight:600;color:${TINTA};line-height:1.25;${hecha ? "text-decoration:line-through;text-decoration-color:" + TINTA3 + ";" : ""}">${a.titulo || "(sin título)"}</span>
+                  <span style="display:block;font-size:11.5px;color:${TINTA3};margin-top:2px;">${m ? (s.view === "hoy" ? nombreMateria(m) : m.nombre) : ""} · ${hecha ? "✓ realizada" : "planeada"}</span>
+                </span>
+              </div>`;
+            }) : html`<div style="font-size:12.5px;color:${TINTA3};font-style:italic;font-family:'Fraunces',serif;padding:2px 2px 4px;">Sin clases este día.</div>`}
+            <button type="button" onClick=${() => { this.openActividadModal(); this.setState(st => ({ form: { ...st.form, fecha: sel } })); }}
+              style="margin-top:6px;width:100%;padding:7px;border-radius:8px;border:1.5px dashed ${BORDE};background:transparent;color:${ACENTO};font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;">+ Diseñar clase para este día</button>
+          </div>`}
+      </div>`;
+  }
+
   /* ----- panel derecho: avance, gráfico, próxima clase, recordatorios ----- */
   renderPanel(acts, hoy) {
     const s = this.state;
@@ -1420,6 +1610,8 @@ export default class Clases extends Component {
           </div>
           <div style="font-size:13.5px;color:oklch(32% 0.04 70);line-height:1.5;white-space:pre-wrap;">${cfg && cfg.notas ? cfg.notas : html`<i style="color:oklch(52% 0.05 75);">Sin notas. Úsalas para acuerdos, horario o lo que debes tener en cuenta con este grupo.</i>`}</div>
         </div>`}
+
+      ${this.renderCalendario(hoy)}
 
       <div style="${TARJETA}padding:16px 18px;">
         <div style="${SECCION}margin-bottom:10px;">Avance ${s.view === "hoy" ? "general" : "del curso"}${periodo ? html` <span style="text-transform:none;letter-spacing:0;font-weight:700;color:${TINTA2};">· ${periodo.nombre}</span>` : ""}</div>
@@ -1515,9 +1707,100 @@ export default class Clases extends Component {
       </div>`;
   }
 
+  /* ----- importar con IA: panel de planeación semanal ----- */
+  renderSemanaIA(materiasParaSelect) {
+    const s = this.state, f = s.form, hoy = todayLocal();
+    const MORADO = "oklch(55% 0.15 290)", MORADO_T = "oklch(32% 0.05 290)", MORADO_B = "oklch(85% 0.06 290)";
+    const dias = [0, 1, 2, 3, 4, 5, 6].map(i => sumarDias(s.iaSemana, i));
+    const fin = dias[6];
+    const a = partesFecha(s.iaSemana), b = partesFecha(fin);
+    const rango = a.dia + (a.mes !== b.mes ? " " + a.mes : "") + (a.anio !== b.anio ? " " + a.anio : "") + " – " + b.dia + " " + b.mes + " " + b.anio;
+    const yaHay = (fecha) => s.actividades.filter(x => x.materiaId === f.materiaId && x.fecha === fecha).length;
+    const elegidas = s.iaDias.slice().sort();
+    const paso = (n, t) => html`<div style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:${MORADO_T};margin:14px 0 8px;"><span style="width:20px;height:20px;border-radius:50%;background:${MORADO};color:oklch(98% 0.01 290);display:inline-flex;align-items:center;justify-content:center;font-size:11px;">${n}</span>${t}</div>`;
+    const flecha = (d, etq, path) => html`<button type="button" onClick=${() => this.moverSemana(d)} aria-label=${etq} title=${etq}
+      style="width:34px;height:34px;border-radius:8px;border:1px solid ${MORADO_B};background:${PAPEL};color:${MORADO_T};cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d=${path} stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+    const res = s.iaSemanaRes;
+
+    return html`
+    <div style="border:1.5px solid ${MORADO_B};background:oklch(97% 0.015 290);border-radius:12px;padding:6px 16px 16px;margin-bottom:16px;">
+      ${paso(1, "Semana y días a planear")}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:10px;">
+        <select value=${f.materiaId} onChange=${(e) => this.setState({ form: { ...f, materiaId: e.target.value }, iaSemanaRes: null })} aria-label="Asignatura" style="${INPUT}padding:8px 10px;">
+          ${materiasParaSelect.map(m => html`<option key=${m.id} value=${m.id}>${nombreMateria(m)}</option>`)}
+        </select>
+        <input value=${s.iaTema} onInput=${(e) => this.setState({ iaTema: e.target.value })} placeholder="Tema o unidad de la semana" aria-label="Tema de la semana" style="${INPUT}padding:8px 10px;"/>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+        ${flecha(-1, "Semana anterior", "M15 6l-6 6 6 6")}
+        <div style="flex:1;text-align:center;">
+          <div style="font-family:'Fraunces',serif;font-size:15.5px;font-weight:600;color:${TINTA};">${rango}</div>
+          ${lunesDe(hoy) === s.iaSemana
+            ? html`<div style="font-size:11px;color:${MORADO};font-weight:700;">Esta semana</div>`
+            : html`<button type="button" onClick=${() => this.moverSemana(Math.round(diasEntre(s.iaSemana, lunesDe(hoy)) / 7))} style="border:none;background:none;padding:0;font-size:11px;color:${MORADO};font-weight:700;cursor:pointer;font-family:inherit;text-decoration:underline;">Ir a esta semana</button>`}
+        </div>
+        ${flecha(1, "Semana siguiente", "M9 6l6 6-6 6")}
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;">
+        ${dias.map((d, i) => {
+          const on = s.iaDias.includes(d), p = partesFecha(d), n = yaHay(d), esHoy = d === hoy;
+          return html`<button key=${d} type="button" onClick=${() => this.toggleDiaIA(d)} aria-pressed=${on} title=${fechaConDia(d) + (n ? " · ya tiene " + n + " clase" + (n !== 1 ? "s" : "") : "")}
+            style="position:relative;padding:7px 2px 8px;border-radius:9px;border:1.5px solid ${on ? MORADO : esHoy ? MORADO_B : BORDE};background:${on ? MORADO : PAPEL};color:${on ? "oklch(98% 0.01 290)" : i > 4 ? TINTA3 : TINTA};cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;">
+            <span style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;">${DIAS_SEMANA[i].slice(0, 3)}</span>
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:17px;font-weight:600;line-height:1.1;">${p.dia}</span>
+            <span style="font-size:10px;opacity:.8;">${p.mes}</span>
+            ${n > 0 && html`<span style="position:absolute;top:3px;right:4px;width:7px;height:7px;border-radius:50%;background:${on ? "oklch(98% 0.01 290)" : AMBAR};"></span>`}
+          </button>`;
+        })}
+      </div>
+      <div style="font-size:12px;color:${MORADO_T};margin-top:7px;line-height:1.45;">
+        ${elegidas.length ? html`<b>${elegidas.length} clase${elegidas.length !== 1 ? "s" : ""}:</b> ${elegidas.map(x => fechaConDia(x).replace(/ de \d{4}$/, "")).join(" · ")}` : "Toca los días en que tienes clase."}
+        ${elegidas.some(x => yaHay(x)) && html`<br/><span style="color:${AMBAR};">● Esos días ya tienen clases de esta asignatura; las nuevas se agregan aparte.</span>`}
+      </div>
+
+      ${paso(2, "Copia la instrucción y pégala en tu IA")}
+      <textarea readOnly value=${elegidas.length ? this.textoPromptSemana() : ""} placeholder="Elige al menos un día para ver la instrucción." onFocus=${(e) => e.target.select()} aria-label="Instrucción para la IA"
+        style="${INPUT}min-height:110px;max-height:180px;resize:vertical;font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:${TINTA2};background:oklch(99% 0.006 290);"></textarea>
+      <button type="button" onClick=${this.copiarPromptSemana} disabled=${!elegidas.length}
+        style="margin-top:8px;padding:8px 14px;border-radius:8px;border:none;background:${elegidas.length ? MORADO : BORDE};color:oklch(98% 0.01 290);font-size:13px;font-weight:700;cursor:${elegidas.length ? "pointer" : "default"};font-family:inherit;">Copiar instrucción de la semana</button>
+
+      ${paso(3, "Pega aquí la semana planeada")}
+      <textarea value=${s.iaSemanaTexto} onInput=${(e) => this.setState({ iaSemanaTexto: e.target.value, iaSemanaRes: null })} placeholder="Pega aquí la respuesta completa de la IA…" aria-label="Respuesta de la IA"
+        style="${INPUT}min-height:130px;resize:vertical;font-family:'IBM Plex Mono',monospace;font-size:12.5px;"></textarea>
+      ${!res && html`
+        <button type="button" onClick=${this.leerSemanaIA} disabled=${!s.iaSemanaTexto.trim()}
+          style="margin-top:8px;padding:9px 16px;border-radius:8px;border:none;background:${s.iaSemanaTexto.trim() ? ACENTO : BORDE};color:oklch(97% 0.01 70);font-size:13.5px;font-weight:700;cursor:${s.iaSemanaTexto.trim() ? "pointer" : "default"};font-family:inherit;">Leer la semana</button>`}
+
+      ${res && html`
+        <div style="margin-top:12px;display:flex;flex-direction:column;gap:6px;">
+          ${res.map((c, i) => html`
+            <div key=${i} style="display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border-radius:9px;background:${PAPEL};border:1px solid ${c.fecha ? BORDE : "oklch(75% 0.12 25)"};">
+              <div style="flex:none;width:48px;text-align:center;">
+                ${c.fecha ? html`
+                  <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:${MORADO};">${fechaConDia(c.fecha).slice(0, 3)}</div>
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:600;color:${TINTA};line-height:1.1;">${partesFecha(c.fecha).dia}</div>
+                  <div style="font-size:10px;color:${TINTA3};">${partesFecha(c.fecha).mes}</div>`
+                : html`<div style="font-size:11px;font-weight:700;color:oklch(50% 0.15 25);">Sin fecha</div>`}
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-weight:700;font-size:14px;color:${TINTA};">${c.titulo || "(sin título)"}</div>
+                <div style="font-size:11.5px;color:${TINTA3};margin-top:2px;">${c.encontrados.join(" · ")}</div>
+              </div>
+            </div>`)}
+          ${res.length !== elegidas.length && html`<div style="font-size:12px;color:${AMBAR};">Elegiste ${elegidas.length} día${elegidas.length !== 1 ? "s" : ""} y se reconocieron ${res.length} clase${res.length !== 1 ? "s" : ""}. Revisa que hayas pegado la respuesta completa.</div>`}
+          <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">
+            <button type="button" onClick=${this.guardarSemanaIA} style="${BTN_OK}flex:none;padding:10px 18px;">Guardar ${res.filter(c => c.fecha).length} clase${res.filter(c => c.fecha).length !== 1 ? "s" : ""} en el calendario</button>
+            <button type="button" onClick=${(e) => { this.setState({ iaSemanaRes: null }); notificar("Puedes corregir el texto y volver a leerlo", lugar(e), "info"); }} style=${BTN_CANCELAR}>Corregir texto</button>
+          </div>
+        </div>`}
+    </div>`;
+  }
+
   /* ----- modal de clase ----- */
   renderActividadModal() {
     const s = this.state, f = s.form;
+    const modoSemana = s.iaAbierto && s.iaModo === "semana" && !s.editingId;
     let materiasParaSelect = s.materias;
     if (s.view !== "hoy" && !s.editingId) {
       const soloDelCurso = s.materias.filter(m => cursoDe(m) === s.view);
@@ -1540,10 +1823,19 @@ export default class Clases extends Component {
         <div style="width:36px;height:4px;background:${BORDE};border-radius:2px;margin:8px auto 16px;"></div>
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
           <div style="flex:1;font-family:'Fraunces',serif;font-size:19px;font-weight:600;color:${TINTA};">${s.editingId ? "Editar clase" : "Diseñar clase"}</div>
-          <button type="button" onClick=${() => this.setState(st => ({ iaAbierto: !st.iaAbierto }))} style="display:flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;border:1.5px solid oklch(55% 0.15 290);background:${s.iaAbierto ? "oklch(55% 0.15 290)" : "transparent"};color:${s.iaAbierto ? "oklch(98% 0.01 290)" : "oklch(45% 0.15 290)"};font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">${I.chispa} Importar desde IA</button>
+          <button type="button" onClick=${this.abrirIA} aria-expanded=${!!s.iaAbierto} style="display:flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;border:1.5px solid oklch(55% 0.15 290);background:${s.iaAbierto ? "oklch(55% 0.15 290)" : "transparent"};color:${s.iaAbierto ? "oklch(98% 0.01 290)" : "oklch(45% 0.15 290)"};font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">${I.chispa} Importar desde IA</button>
         </div>
 
-        ${s.iaAbierto && html`
+        ${s.iaAbierto && !s.editingId && html`
+          <div role="tablist" aria-label="Tipo de importación" style="display:flex;gap:4px;padding:4px;border-radius:11px;background:oklch(94% 0.025 290);margin-bottom:10px;">
+            ${[["clase", "Clase individual"], ["semana", "Planeación semanal"]].map(([k, t]) => {
+              const on = s.iaModo === k;
+              return html`<button key=${k} type="button" role="tab" aria-selected=${on} onClick=${() => this.setState({ iaModo: k })}
+                style="flex:1;padding:9px 10px;border-radius:8px;border:none;background:${on ? "oklch(55% 0.15 290)" : "transparent"};color:${on ? "oklch(98% 0.01 290)" : "oklch(40% 0.1 290)"};font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">${t}</button>`;
+            })}
+          </div>`}
+        ${s.iaAbierto && s.iaModo === "semana" && !s.editingId && this.renderSemanaIA(materiasParaSelect)}
+        ${s.iaAbierto && (s.iaModo !== "semana" || s.editingId) && html`
           <div style="border:1.5px solid oklch(85% 0.06 290);background:oklch(97% 0.015 290);border-radius:12px;padding:14px 16px;margin-bottom:16px;">
             <div style="font-size:13.5px;color:oklch(32% 0.05 290);line-height:1.55;margin-bottom:10px;">
               <b>1.</b> Copia la instrucción y pégala en tu IA (ChatGPT, Gemini, Claude…). Cambia el tema por el de tu clase.<br/>
@@ -1555,8 +1847,14 @@ export default class Clases extends Component {
               <button type="button" onClick=${this.importarIA} disabled=${!s.iaTexto.trim()} style="padding:9px 16px;border-radius:8px;border:none;background:${s.iaTexto.trim() ? ACENTO : BORDE};color:oklch(97% 0.01 70);font-size:13.5px;font-weight:700;cursor:${s.iaTexto.trim() ? "pointer" : "default"};font-family:inherit;">Importar a la clase</button>
             </div>
           </div>`}
-        ${s.iaAviso && html`<div role="status" style="font-size:13px;color:oklch(35% 0.08 290);background:oklch(95% 0.03 290);border-radius:8px;padding:9px 12px;margin-bottom:14px;">${s.iaAviso}</div>`}
+        ${s.iaAviso && !modoSemana && html`<div role="status" style="font-size:13px;color:oklch(35% 0.08 290);background:oklch(95% 0.03 290);border-radius:8px;padding:9px 12px;margin-bottom:14px;">${s.iaAviso}</div>`}
+        ${modoSemana && html`
+          <div style="display:flex;gap:10px;">
+            <button onClick=${this.closeActividadModal} style=${BTN_CANCELAR}>Cancelar</button>
+            <button type="button" onClick=${() => this.setState({ iaModo: "clase" })} style="${BTN_CANCELAR}flex:1;">Diseñar una sola clase a mano</button>
+          </div>`}
 
+        <div style=${modoSemana ? "display:none;" : ""}>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px;">
           <div>
             <label style=${LABEL}>Asignatura</label>
@@ -1618,6 +1916,7 @@ export default class Clases extends Component {
         <div style="display:flex;gap:10px;margin-top:18px;">
           <button onClick=${this.closeActividadModal} style=${BTN_CANCELAR}>Cancelar</button>
           <button onClick=${this.guardarActividad} style=${BTN_OK}>${s.editingId ? "Actualizar" : "Guardar"}</button>
+        </div>
         </div>
       </div>
     </div>`;

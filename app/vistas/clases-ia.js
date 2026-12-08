@@ -15,7 +15,12 @@ export function promptIA(asignatura, curso, tema) {
 
 Responde SOLO con este formato exacto (sin tablas, sin texto antes ni después). Cada sección empieza con su etiqueta en mayúsculas y dos puntos:
 
-TÍTULO: título corto de la clase
+${FORMATO_CLASE}
+
+Usa estos tres momentos en este orden: 1) Proyección, 2) Construcción y 3) Recuerdo (materialización).`;
+}
+
+const FORMATO_CLASE = `TÍTULO: título corto de la clase
 OBJETIVO: objetivo de aprendizaje en una o dos frases
 PALABRAS CLAVE: palabra1, palabra2, palabra3, palabra4
 DESCRIPCIÓN: de qué trata la clase y cómo se conduce (un párrafo)
@@ -27,9 +32,85 @@ MOMENTO: Recuerdo (materialización) | 10 min
 qué hace el docente y qué hacen los estudiantes
 CONTENIDO: conceptos, definiciones, ejemplos o preguntas que se proyectarán
 RECORDAR: materiales o tareas que el docente debe tener presentes
-RECURSOS: enlaces útiles, uno por línea (solo si existen de verdad)
+RECURSOS: enlaces útiles, uno por línea (solo si existen de verdad)`;
 
-Usa estos tres momentos en este orden: 1) Proyección, 2) Construcción y 3) Recuerdo (materialización).`;
+/* ---------- planeación semanal ---------- */
+
+export const DIAS_SEMANA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** "lunes 7 de diciembre de 2026" a partir de "2026-12-07". */
+export function fechaConDia(f) {
+  const d = new Date(f + "T12:00:00");
+  if (isNaN(d)) return f;
+  return DIAS_SEMANA[(d.getDay() + 6) % 7] + " " + d.getDate() + " de " + MESES_LARGOS[d.getMonth()] + " de " + d.getFullYear();
+}
+
+/** fechas: ["YYYY-MM-DD", …] en orden. */
+export function promptSemanaIA(asignatura, curso, tema, fechas) {
+  const n = fechas.length;
+  return `Planea una semana de clases de ${asignatura || "[ASIGNATURA]"}${curso ? " para el curso " + curso : ""} sobre: ${tema || "[ESCRIBE AQUÍ EL TEMA O UNIDAD DE LA SEMANA]"}.
+
+Son ${n} clase${n !== 1 ? "s" : ""}, una por cada una de estas fechas, y deben avanzar en secuencia (cada clase retoma la anterior):
+${fechas.map(f => "- " + fechaConDia(f) + " (" + f + ")").join("\n")}
+
+Responde SOLO con este formato exacto (sin tablas, sin texto antes ni después). Empieza cada clase con su línea de fecha y repite el bloque completo para cada fecha:
+
+${fechas.map((f, i) => i === 0 ? "=== CLASE " + f + " ===\n" + FORMATO_CLASE : "=== CLASE " + f + " ===\n(mismo formato: TÍTULO, OBJETIVO, PALABRAS CLAVE, DESCRIPCIÓN, MOMENTOS, CONTENIDO, RECORDAR, RECURSOS)").join("\n\n")}
+
+En cada clase usa estos tres momentos en este orden: 1) Proyección, 2) Construcción y 3) Recuerdo (materialización).`;
+}
+
+/**
+ * Lee la respuesta de una semana. Devuelve [{ fecha, ...campos de parsearIA }].
+ * Reconoce el bloque por su fecha (2026-12-07), por el nombre del día
+ * ("Lunes 7 de diciembre", "## Martes") o, si no hay marcas, por cada TÍTULO,
+ * y lo asigna a la fecha elegida que le corresponde.
+ */
+export function parsearSemanaIA(texto, fechas) {
+  const lineas = String(texto || "").replace(/\r/g, "").split("\n");
+  const diaDe = (f) => DIAS_SEMANA[(new Date(f + "T12:00:00").getDay() + 6) % 7];
+  const sinTilde = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const RE_DIA = /^[\s#*=_>\-–—]*(?:clase\s*\d*\s*[:\-–—]?\s*)?(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/;
+
+  const bloques = [];
+  let actual = null;
+  const abrir = (fecha) => { actual = { fecha, lineas: [] }; bloques.push(actual); };
+  lineas.forEach(l => {
+    const limpia = sinTilde(l.trim());
+    const iso = l.match(/(\d{4}-\d{2}-\d{2})/);
+    const esMarca = /^[\s#*=_>\-–—]*(?:clase|d[ií]a|fecha|sesi[oó]n)\b/i.test(l.trim()) || /^[\s#*=]{2,}/.test(l) || /^\s*\d{4}-\d{2}-\d{2}/.test(l);
+    if (iso && esMarca && !/^\s*(?:t[ií]tulo|objetivo)\s*:/i.test(l)) { abrir(iso[1]); return; }
+    const md = limpia.match(RE_DIA);
+    if (md && limpia.length <= 70) {
+      const f = fechas.find(x => sinTilde(diaDe(x)) === md[1] && !bloques.some(b => b.fecha === x));
+      abrir(f || null);
+      return;
+    }
+    if (actual) actual.lineas.push(l);
+    else bloques.push(actual = { fecha: null, lineas: [l] });
+  });
+
+  // Sin marcas de día: separa por cada TÍTULO.
+  let partes = bloques.filter(b => b.lineas.join("").trim());
+  if (partes.length <= 1) {
+    const todo = partes.length ? partes[0].lineas : [];
+    const porTitulo = [];
+    todo.forEach(l => {
+      if (/^[\s#*>\-]*t[ií]tulo(?:\s+de\s+la\s+clase)?\s*\**\s*:/i.test(l) || !porTitulo.length) porTitulo.push({ fecha: null, lineas: [] });
+      porTitulo[porTitulo.length - 1].lineas.push(l);
+    });
+    if (porTitulo.length > 1) partes = porTitulo;
+  }
+
+  // Los bloques sin fecha reconocida toman, en orden, las fechas que quedan libres.
+  const clases = partes
+    .map(b => ({ ...parsearIA(b.lineas.join("\n")), fecha: b.fecha }))
+    .filter(c => c.encontrados.length);
+  const usadas = new Set(clases.map(c => c.fecha).filter(Boolean));
+  const libres = fechas.filter(f => !usadas.has(f));
+  clases.forEach(c => { if (!c.fecha) c.fecha = libres.shift() || null; });
+  return clases;
 }
 
 const SECCIONES = [

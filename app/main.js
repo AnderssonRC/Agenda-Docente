@@ -37,9 +37,50 @@ function Splash() {
     </div>`;
 }
 
+/* ---------- bienvenida (#arranque en index.html) ----------
+ * Dura 5 s. Mientras tanto se descargan todas las pantallas de la app, así
+ * después todo abre al instante. Se retira cuando pasan los 5 s, la primera
+ * pantalla está lista y las demás ya cargaron (o al tope de 12 s, pase lo que pase).
+ */
+const DURACION_BIENVENIDA = 5000, TOPE_BIENVENIDA = 12000;
+const carga = { total: Object.keys(RUTAS).length + 1, hechas: 0, vista: false, todas: false, fuera: false };
+
+function pintarCarga() {
+  const barra = document.getElementById("arranque-barra");
+  if (!barra || carga.fuera) return;
+  const t = performance.now();
+  const real = (carga.hechas + (carga.vista ? 1 : 0)) / (carga.total + 1);
+  // La barra avanza con el tiempo, sin adelantarse a lo que de verdad ha cargado.
+  const p = Math.min(t / DURACION_BIENVENIDA, Math.max(real, 0.15), 1);
+  barra.style.width = Math.round(p * 100) + "%";
+  barra.parentNode.setAttribute("aria-valuenow", String(Math.round(p * 100)));
+  const listo = carga.vista && carga.todas;
+  const estado = document.getElementById("arranque-estado");
+  if (estado) estado.textContent = listo && t >= DURACION_BIENVENIDA - 400 ? "Listo" : "Cargando";
+  if ((listo && t >= DURACION_BIENVENIDA) || t >= TOPE_BIENVENIDA) { quitarArranque(); return; }
+  requestAnimationFrame(pintarCarga);
+}
+function quitarArranque() {
+  const el = document.getElementById("arranque");
+  if (!el || carga.fuera) return;
+  carga.fuera = true;
+  const barra = document.getElementById("arranque-barra");
+  if (barra) barra.style.width = "100%";
+  setTimeout(() => {
+    el.classList.add("fuera");
+    setTimeout(() => el.remove(), 550);
+  }, 250);
+}
+// Descarga de todas las pantallas durante la bienvenida.
+Promise.allSettled(Object.keys(RUTAS).map(r =>
+  RUTAS[r].cargar().then(m => { cargadas[r] = m.default; }).finally(() => { carga.hechas++; })
+)).then(() => { carga.todas = true; carga.hechas = carga.total; });
+requestAnimationFrame(pintarCarga);
+
 function Vista({ nombre, props }) {
   const [Comp, setComp] = useState(() => cargadas[nombre] || null);
   const [error, setError] = useState(false);
+  useEffect(() => { if (Comp || error) carga.vista = true; }, [Comp, error]);
 
   useEffect(() => {
     if (cargadas[nombre]) return;
@@ -176,5 +217,4 @@ function App() {
 }
 
 const raiz = document.getElementById("app");
-raiz.textContent = ""; // quita la pantalla de carga estática
 render(html`<${App}/>`, raiz);
