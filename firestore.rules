@@ -60,6 +60,32 @@ service cloud.firestore {
       allow delete: if request.auth != null && resource.data.dueno == request.auth.uid;
     }
 
+    // ---- Notas en línea para estudiantes (Planilla de Notas) ----
+    // notas_publicas/{codigo}: copia de solo lectura de una planilla (nombres y
+    // notas; nunca datos del acudiente). Un enlace por planilla para todo el
+    // periodo. Cualquiera con el enlace (código aleatorio de 20 caracteres) puede
+    // LEERLA, sin cuenta; nadie puede listarlas. Solo el docente dueño y aprobado
+    // la crea, la actualiza o la borra (al desactivar el enlace).
+    match /notas_publicas/{codigo} {
+      allow get: if true;
+      allow create: if request.auth != null
+        && codigo.size() >= 16
+        && request.resource.data.dueno == request.auth.uid
+        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.aprobado == true;
+      allow update: if request.auth != null
+        && resource.data.dueno == request.auth.uid
+        && request.resource.data.dueno == resource.data.dueno;
+      allow delete: if request.auth != null && resource.data.dueno == request.auth.uid;
+    }
+
+    // ---- Res Cogitans: aceptación de Términos y Condiciones ----
+    // terminos/{uid}: { nombre, version, aceptado (ms), bienvenida }
+    // Cada quien lee y escribe solo la suya; el admin puede leerlas todas (panel).
+    match /terminos/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if esAdmin();
+    }
+
     // Todo lo demás queda denegado por defecto.
   }
 }

@@ -56,28 +56,43 @@ function Esquema({ mod, ver }) {
   const ests = (extra) => filas(5, extra);
   if (mod === "participacion") {
     return html`
-      <div>
+      <div style="display:flex;flex-direction:column;height:100%;">
         <${Bloque} on=${ver("encabezado")} alto=${18} color="oklch(30% 0.06 240)"/>
-        <${Bloque} on=${ver("pestanas")} alto=${10} color="oklch(40% 0.06 240)"/>
-        <${Bloque} on=${ver("resumen")} alto=${16} color="transparent" estilo="display:flex;gap:4px;">
-          ${[0, 1].map(i => html`<div key=${i} style="flex:1;border-radius:4px;background:oklch(90% 0.02 225);"></div>`)}
-        <//>
-        <${Bloque} on=${ver("buscador")} alto=${10} color="transparent" estilo="border:1.5px solid ${GRIS};"/>
-        ${ests(ver("botones") ? html`<span style="width:8px;height:8px;border-radius:50%;border:1.5px solid oklch(55% 0.18 25);"></span><span style="width:10px;height:5px;background:${GRIS};border-radius:2px;"></span><span style="width:8px;height:8px;border-radius:50%;border:1.5px solid oklch(48% 0.13 150);"></span>` : html`<span style="width:10px;height:5px;background:${GRIS};border-radius:2px;"></span>`)}
+        <div style="flex:1;display:flex;gap:5px;min-height:0;">
+          ${ver("barra") && html`<div class="cp-bloque" style="width:22%;border-radius:4px;background:oklch(91% 0.02 230);padding:4px;box-sizing:border-box;">
+            ${[0, 1, 2, 3].map(i => html`<div key=${i} style="height:9px;border-radius:3px;background:${i === 0 ? ac : GRIS};margin-bottom:4px;"></div>`)}
+          </div>`}
+          <div style="flex:1;min-width:0;">
+            <${Bloque} on=${ver("resumen")} alto=${16} color="transparent" estilo="display:flex;gap:4px;">
+              ${[0, 1, 2, 3].map(i => html`<div key=${i} style="flex:1;border-radius:4px;background:oklch(90% 0.02 225);"></div>`)}
+            <//>
+            <${Bloque} on=${ver("ruleta")} alto=${14} color="oklch(74% 0.15 62)"/>
+            <${Bloque} on=${ver("buscador")} alto=${10} color="transparent" estilo="border:1.5px solid ${GRIS};"/>
+            ${ests(ver("botones") ? html`<span style="width:8px;height:8px;border-radius:50%;border:1.5px solid oklch(55% 0.18 25);"></span><span style="width:10px;height:5px;background:${GRIS};border-radius:2px;"></span><span style="width:8px;height:8px;border-radius:50%;border:1.5px solid oklch(48% 0.13 150);"></span>` : html`<span style="width:10px;height:5px;background:${GRIS};border-radius:2px;"></span>`)}
+          </div>
+        </div>
       </div>`;
   }
   return html`
-    <div>
+    <div style="display:flex;flex-direction:column;height:100%;">
       <${Bloque} on=${ver("encabezado")} alto=${18} color="oklch(28% 0.05 25)"/>
-      <${Bloque} on=${ver("pestanas")} alto=${10} color="oklch(38% 0.06 25)"/>
-      <${Bloque} on=${ver("resumen")} alto=${16} color="transparent" estilo="display:flex;gap:4px;">
-        ${["oklch(90% 0.06 25)", "oklch(92% 0.05 85)", "oklch(91% 0.05 145)"].map((c, i) => html`<div key=${i} style="flex:1;border-radius:4px;background:${c};"></div>`)}
-      <//>
-      <${Bloque} on=${ver("vistas")} alto=${9} color="transparent" estilo="display:flex;gap:4px;">
-        <div style="width:30px;border-radius:3px;background:${ac};"></div><div style="width:30px;border-radius:3px;background:${GRIS};"></div>
-      <//>
-      <${Bloque} on=${ver("buscador")} alto=${10} color="transparent" estilo="border:1.5px solid ${GRIS};"/>
-      ${ests(html`<span style="width:7px;height:7px;border-radius:50%;background:${ac};"></span>`)}
+      <div style="flex:1;display:flex;gap:5px;min-height:0;">
+        ${ver("barra") && html`<div class="cp-bloque" style="width:22%;border-radius:4px;background:oklch(91% 0.02 25);padding:4px;box-sizing:border-box;">
+          ${[0, 1, 2, 3].map(i => html`<div key=${i} style="height:9px;border-radius:3px;background:${i === 0 ? ac : GRIS};margin-bottom:4px;"></div>`)}
+        </div>`}
+        <div style="flex:1;min-width:0;">
+          <${Bloque} on=${ver("vistas")} alto=${9} color="transparent" estilo="display:flex;gap:4px;">
+            <div style="width:30px;border-radius:3px;background:${ac};"></div><div style="width:30px;border-radius:3px;background:${GRIS};"></div>
+          <//>
+          <${Bloque} on=${ver("resumen")} alto=${16} color="transparent" estilo="display:flex;gap:4px;">
+            ${["oklch(90% 0.06 25)", "oklch(92% 0.05 85)", "oklch(91% 0.05 145)"].map((c, i) => html`<div key=${i} style="flex:1;border-radius:4px;background:${c};"></div>`)}
+          <//>
+          <${Bloque} on=${ver("buscador")} alto=${10} color="transparent" estilo="border:1.5px solid ${GRIS};"/>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;">
+            ${["oklch(90% 0.06 25)", "oklch(90% 0.06 25)", "oklch(92% 0.05 85)", "oklch(92% 0.05 85)", "oklch(91% 0.05 145)", "oklch(91% 0.05 145)"].map((c, i) => html`<div key=${i} style="height:18px;border-radius:3px;background:${c};"></div>`)}
+          </div>
+        </div>
+      </div>
     </div>`;
 }
 

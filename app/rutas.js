@@ -33,6 +33,15 @@ export const MODULOS = [
     band: "linear-gradient(135deg, oklch(72% 0.1 78), oklch(62% 0.11 68))",
     tagColor: "oklch(46% 0.12 68)",
     cargar: () => import("./vistas/seguimiento.js")
+  },
+  {
+    ruta: "notas",
+    titulo: "Planilla de Notas",
+    descripcion: "Tu hoja de notas por rejillas, lista para imprimir o exportar a Excel.",
+    emoji: "📒", tag: "Evaluación",
+    band: "linear-gradient(135deg, oklch(70% 0.09 150), oklch(58% 0.1 162))",
+    tagColor: "oklch(42% 0.1 160)",
+    cargar: () => import("./vistas/notas.js")
   }
 ];
 

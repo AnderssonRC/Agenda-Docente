@@ -3,7 +3,7 @@ import { html, useState, useEffect } from "../lib.js";
 import { watch } from "../data.js";
 import { cerrarSesion } from "../session.js";
 import { MODULOS } from "../rutas.js";
-import { css, AboutModal, ICONO_DIVIDIR } from "../ui.js";
+import { css, ICONO_DIVIDIR } from "../ui.js";
 import ConfigPantalla from "./config-pantalla.js";
 
 css("v-inicio", `
@@ -43,7 +43,6 @@ export default function Inicio({ sesion }) {
   const userName = perfil.nombre || (sesion.user && sesion.user.email) || "Docente";
   const isAdmin = sesion.esAdmin;
   const [menu, setMenu] = useState(false);
-  const [about, setAbout] = useState(false);
   const [configDiv, setConfigDiv] = useState(false);
   const [cont, setCont] = useState(null);
 
@@ -161,12 +160,6 @@ export default function Inicio({ sesion }) {
     </div>
   </main>
 
-  <footer style="text-align:center;padding:20px 16px 28px;font-size:12.5px;color:oklch(50% 0.02 55);">
-    Creado por <b style="color:oklch(35% 0.03 50);">Andersson Cortes</b> y
-    ${" "}<a onClick=${() => setAbout(true)} style="color:oklch(48% 0.11 55);font-weight:700;cursor:pointer;">Res Cogitans</a>
-  </footer>
-
-  <${AboutModal} abierto=${about} onCerrar=${() => setAbout(false)}/>
   ${configDiv && html`<${ConfigPantalla} onCerrar=${() => setConfigDiv(false)}/>`}
 </div>`;
 }

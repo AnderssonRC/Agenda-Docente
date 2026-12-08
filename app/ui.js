@@ -50,8 +50,9 @@ css("ui-base", `
 /** Icono de pantalla dividida (dos paneles). */
 export const ICONO_DIVIDIR = html`<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke="currentColor" stroke-width="2"/><path d="M12 4v16" stroke="currentColor" stroke-width="2"/></svg>`;
 
-/** Botón "Dividir pantalla": elige qué otro módulo abrir al lado. Solo tablet/computador. */
-function BotonDividir({ tema }) {
+/** Botón "Dividir pantalla": elige qué otro módulo abrir al lado. Solo tablet/computador.
+ *  `boton` reemplaza el estilo del botón (p. ej. en la presentación de la clase). */
+export function BotonDividir({ tema, boton }) {
   const ctx = useContext(PanelCtx);
   const [abierto, setAbierto] = useState(false);
   useEffect(() => {
@@ -63,7 +64,7 @@ function BotonDividir({ tema }) {
   const otros = MODULOS.filter(m => m.ruta !== ctx.ruta);
   return html`
     <div class="menu-div-wrap solo-amplio" style="position:relative;flex-shrink:0;">
-      <button onClick=${() => setAbierto(a => !a)} title="Dividir pantalla" aria-label="Dividir pantalla" style="display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;border:1.5px solid ${tema.sub};background:transparent;color:${tema.volver};font-size:13px;font-weight:600;cursor:pointer;">
+      <button onClick=${() => setAbierto(a => !a)} title="Dividir pantalla" aria-label="Dividir pantalla" style=${boton || "display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;border:1.5px solid " + tema.sub + ";background:transparent;color:" + tema.volver + ";font-size:13px;font-weight:600;cursor:pointer;"}>
         ${ICONO_DIVIDIR}<span>Dividir</span>
       </button>
       ${abierto && html`

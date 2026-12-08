@@ -10,6 +10,9 @@ import {
   PanelCtx, onDivision, abrirDivision, cerrarDivision, pantallaAmplia,
   leerOcultos, CLAVE_CONFIG
 } from "./panel.js";
+// Marca Res Cogitans BETA 1.1: barra inferior + "El proyecto", bienvenida y Términos.
+import { ResCogitasFooter, RcPieEspacio, RC_PIE_ALTO } from "./rescogitans/pie.js";
+import { TerminosGate } from "./rescogitans/terminos.js";
 
 const ES_MODULO = new Set(MODULOS.map(m => m.ruta));
 
@@ -108,7 +111,7 @@ function Avisos() {
     return () => { off(); clearTimeout(t); };
   }, []);
   if (!msg) return null;
-  return html`<div role="alert" style="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:1000;background:oklch(30% 0.06 25);color:oklch(96% 0.02 25);padding:12px 18px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 10px 30px oklch(20% 0.03 25 / 0.35);max-width:calc(100% - 32px);">${msg}</div>`;
+  return html`<div role="alert" style="position:fixed;left:50%;bottom:calc(20px + ${RC_PIE_ALTO});transform:translateX(-50%);z-index:1000;background:oklch(30% 0.06 25);color:oklch(96% 0.02 25);padding:12px 18px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 10px 30px oklch(20% 0.03 25 / 0.35);max-width:calc(100% - 32px);">${msg}</div>`;
 }
 
 function precargar() {
@@ -143,7 +146,9 @@ function Divisor({ onRatio, onIntercambiar }) {
     </div>`;
 }
 
-const PANEL_FUERA = "flex:1 1 0;min-width:0;height:100vh;overflow:hidden;position:relative;transform:translateZ(0);";
+// En pantalla dividida, los paneles dejan libre el alto de la barra Res Cogitans.
+const ALTO_DIVIDIDO = "calc(100vh - " + RC_PIE_ALTO + ")";
+const PANEL_FUERA = "flex:1 1 0;min-width:0;height:" + ALTO_DIVIDIDO + ";overflow:hidden;position:relative;transform:translateZ(0);";
 const PANEL_DENTRO = "height:100%;overflow-y:auto;overflow-x:hidden;";
 
 function App() {
@@ -185,7 +190,11 @@ function App() {
 
   useEffect(() => { if (dentro) precargar(); }, [dentro]);
 
-  if (ses.status === "cargando") return html`<${Splash}/>`;
+  // Marca Res Cogitans: fuera de las vistas, para que no se reinicie al cambiar
+  // de pantalla. TerminosGate solo actúa con la sesión iniciada.
+  const marca = html`<${ResCogitasFooter} key="rc-pie"/><${TerminosGate} key="rc-terminos"/>`;
+
+  if (ses.status === "cargando") return html`<${Splash}/>${marca}`;
 
   const ver = (mod, el) => !ocultos.has(mod + "." + el);
   const ctxPrincipal = { dividido, secundario: false, ruta: nombre, ver: dividido ? ver : () => true };
@@ -195,9 +204,9 @@ function App() {
   // La estructura es la misma con o sin división, para que el módulo
   // principal no se reinicie (ni pierda lo que estaba abierto) al dividir.
   return html`
-    <div style=${dividido ? "display:flex;height:100vh;overflow:hidden;" : ""}>
+    <div style=${dividido ? "display:flex;height:" + ALTO_DIVIDIDO + ";overflow:hidden;" : ""}>
       <div style=${dividido ? PANEL_FUERA + "flex:0 0 calc(" + (ratio * 100) + "% - 7px);" : ""}>
-        <div style=${dividido ? PANEL_DENTRO : ""}>
+        <div class="panel-dentro" style=${dividido ? PANEL_DENTRO : ""}>
           <${PanelCtx.Provider} value=${ctxPrincipal}>
             <${Vista} key=${nombre} nombre=${nombre} props=${{ sesion: ses }}/>
           <//>
@@ -206,14 +215,16 @@ function App() {
       ${dividido && html`<${Divisor} onRatio=${setRatio} onIntercambiar=${intercambiar}/>`}
       ${dividido && html`
         <div style=${PANEL_FUERA}>
-          <div style=${PANEL_DENTRO}>
+          <div class="panel-dentro" style=${PANEL_DENTRO}>
             <${PanelCtx.Provider} value=${ctxSecundario}>
               <${Vista} key=${"b-" + segunda} nombre=${segunda} props=${{ sesion: ses }}/>
             <//>
           </div>
         </div>`}
     </div>
-    <${Avisos}/>`;
+    ${!dividido && html`<${RcPieEspacio}/>`}
+    <${Avisos}/>
+    ${marca}`;
 }
 
 const raiz = document.getElementById("app");

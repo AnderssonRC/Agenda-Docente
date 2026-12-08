@@ -31,8 +31,9 @@ export const ELEMENTOS = {
     titulo: "Participación de Clase",
     items: [
       { id: "encabezado", label: "Encabezado", alto: 1 },
-      { id: "pestanas", label: "Pestañas de cursos", alto: 0.6 },
-      { id: "resumen", label: "Resumen (estudiantes / puntos hoy)", alto: 1 },
+      { id: "barra", label: "Barra lateral de cursos y bimestres", lado: true },
+      { id: "resumen", label: "Resumen (estudiantes / puntos)", alto: 1 },
+      { id: "ruleta", label: "Estudiante al azar", alto: 1 },
       { id: "buscador", label: "Buscador", alto: 0.6 },
       { id: "lista", label: "Listado de estudiantes", alto: 4, fijo: true },
       { id: "botones", label: "Botones rápidos − / +", enLista: true }
@@ -42,9 +43,9 @@ export const ELEMENTOS = {
     titulo: "Seguimiento de Estudiantes",
     items: [
       { id: "encabezado", label: "Encabezado", alto: 1 },
-      { id: "pestanas", label: "Pestañas de cursos", alto: 0.6 },
-      { id: "resumen", label: "Semáforo (alerta / proceso / sin novedad)", alto: 1 },
-      { id: "vistas", label: "Botones Listado / Ranking", alto: 0.6 },
+      { id: "barra", label: "Barra lateral de cursos y bimestres", lado: true },
+      { id: "vistas", label: "Botones Listado / Seguimiento", alto: 0.6 },
+      { id: "resumen", label: "Semáforo (alerta / en proceso / sin novedad)", alto: 1 },
       { id: "buscador", label: "Buscador", alto: 0.6 },
       { id: "lista", label: "Listado de estudiantes", alto: 4, fijo: true }
     ]

@@ -28,7 +28,7 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
 <link rel="preload" as="image" href="logo-512.png" fetchpriority="high">
 
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
 
 <style>
   html,body{margin:0;min-height:100%;}
@@ -76,6 +76,9 @@
   </div>
   <div id="app"></div>
   <noscript><p style="text-align:center;font-family:sans-serif;">Agenda Docente necesita JavaScript activado.</p></noscript>
+  <!-- Res Cogitans: librería del logo animado. NO es la pantalla de carga (sin data-auto):
+       solo dibuja la marca dentro de "El proyecto" y de la ventana de Términos. -->
+  <script src="rc-loader.js?v=1" defer></script>
   <script type="module" src="app/main.js"></script>
 </body>
 </html>

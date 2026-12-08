@@ -130,6 +130,77 @@ Archivos: `app/vistas/proyeccion-comun.js` (datos y diapositivas),
 `app/vistas/mando.js`, `app/proyeccion.js` + `proyeccion.html`,
 `app/vistas/clases-comun.js` (utilidades compartidas).
 
+## Planilla de Notas
+
+Hoja de cálculo para docentes (`#/notas`, `app/vistas/notas.js`). Columna
+**Nombre** fija al desplazar, con el buscador de nombres debajo; luego las
+**rejillas** (grupos de columnas como Competencias o Desempeños) y la columna
+**Nota final**, fija a la derecha.
+
+La nota final usa los porcentajes del menú ⋮ → *Porcentajes y nota para
+aprobar* (por rejilla y, si se quiere, por columna; vacíos = valen igual) y se
+calcula con las notas que ya existen. Se colorea en rojo (menos de la nota para
+aprobar), amarillo (aprobado) o verde (desde la nota alta).
+
+Cada columna es una **actividad**: al tocar su nombre se edita el título corto,
+la fecha (si no se pone, toma el día de la primera nota) y una descripción de
+lo que se debe entregar, que solo aparece en el reporte a padres.
+
+**Reporte a padres de familia** (`app/vistas/reporte-notas.js`): botón en la
+barra, en cada fila (al pasar el mouse) y en la ficha del celular. Ofrece:
+- **PDF** con nombre, nota final, actividades calificadas con fecha, no
+  presentadas y por realizar (con su descripción) y firmas.
+- **WhatsApp** y **correo** (Gmail o la app de correo) con el mensaje listo:
+  saludo, estudiante, motivo, no presentadas, por realizar y pedido de
+  confirmar lectura. Se abren con todo escrito y el docente toca *Enviar*;
+  un envío 100 % automático necesitaría un servidor (API de WhatsApp Business
+  o un servicio de correo). En el celular, *Compartir PDF* lo manda directo.
+
+Una actividad está **no presentada** si tiene nota 0, si la celda dice «NP» o
+si está vacía y la actividad ya se calificó (su fecha pasó o algún compañero
+tiene nota); es para **volver a hacer** con nota mayor que 0 y menor que 2;
+para **mejorar** desde 2 hasta antes de la nota para aprobar; y está **por
+realizar** si nadie tiene nota aún. Los datos del acudiente (nombre,
+WhatsApp, correo) se guardan con el estudiante.
+
+**Notas en línea para estudiantes** (botón *Notas en línea*): un solo enlace y
+QR por planilla para todo el periodo (`notas.html#CODIGO`). El estudiante busca
+su nombre y ve solo sus notas, su nota final y sus pendientes (solo lectura;
+el celular lo recuerda). La copia pública vive en `notas_publicas/{codigo}` y
+se actualiza cada vez que la planilla se guarda; nunca incluye los datos del
+acudiente. Se puede proyectar el QR en el tablero y, si el docente lo permite,
+la planilla completa (`notas.html#CODIGO/todos`). El reporte a padres incluye
+el enlace directo al estudiante (`notas.html#CODIGO/<idFila>`): en WhatsApp y
+correo como link, y en el PDF con link y QR. Requiere publicar las reglas
+actualizadas de `firestore.rules` (bloque `notas_publicas`). Archivos:
+`notas.html`, `app/notas-publicas.js`, `app/vistas/notas-publicas-datos.js`,
+`app/vistas/notas-calculo.js` (cálculos compartidos).
+
+En el **celular** (pantalla de menos de 640 px) la planilla muestra solo lo
+necesario: la columna de nombre se vuelve angosta con el apellido e inicial
+("Pérez A."), se oculta la columna "#", las celdas son más grandes, y arriba
+de la tabla una barra muestra el nombre completo y la nota final de quien se
+está calificando. Tocar el apellido abre la ficha (nombre completo, eliminar
+fila). El orden de los nombres (Nombre Apellido / Apellido Nombre) se elige en
+el menú ⋮.
+
+Las notas y nombres se guardan **cada 3 minutos** (no en cada celda): lo
+muestra el indicador junto al título, con *Guardar ahora*. También se guarda
+al cambiar de planilla, salir del módulo o esconder/cerrar la pestaña.
+
+Al crear una planilla se configura **una sola vez**: cuántas rejillas, cómo se
+llaman (y cuántas columnas trae cada una) y el número aproximado de filas
+(opcionalmente, pegando la lista de nombres). Después se añaden o quitan
+columnas, rejillas y filas desde la misma planilla.
+
+**Regla fija:** la planilla siempre se puede **imprimir** (botón o Ctrl+P:
+imprime solo la planilla, horizontal) y **exportar a Excel** (`.xlsx` real,
+generado por `app/excel.js`, sin librerías). Ninguna versión futura puede
+quitar ni esconder esas dos opciones.
+
+Datos: `notas_planillas` (estructura de cada planilla) y `notas_filas_<id>`
+(filas y notas, una clave por planilla).
+
 ## Notas
 
 - Al **eliminar** un docente desde el panel se borra su **perfil** (pierde acceso).

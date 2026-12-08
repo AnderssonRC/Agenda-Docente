@@ -6,8 +6,9 @@
 //   clases_cursos: { nombre, color, notas }   (opciones de cada curso)
 import { html, Component, createRef } from "../lib.js";
 import { watch, saveList } from "../data.js";
-import { uid, todayLocal, enFondo, css, ModuleHeader, Cargando } from "../ui.js";
+import { uid, todayLocal, enFondo, css, ModuleHeader, Cargando, BotonDividir } from "../ui.js";
 import { PanelCtx } from "../panel.js";
+import { RC_PIE_ALTO } from "../rescogitans/pie.js";
 import { escapar, parsearIA, promptIA, promptSemanaIA, parsearSemanaIA, fechaConDia, DIAS_SEMANA } from "./clases-ia.js";
 import { confirmar, avisar, pedirTexto, notificar, lugar, copiarConAviso } from "../dialogo.js";
 import { Medio, VisorImagen, partirMedios, htmlMedio, esURL } from "./medios.js";
@@ -78,6 +79,8 @@ css("v-clases", `
   .dc-rico ul, .dc-pres-cont ul{margin:6px 0;padding-left:22px;}
   .dc-barra-sem{transition:opacity .12s;}
   .dc-pres-raiz{container-type:inline-size;}
+  /* Con la clase abierta, lo de atrás no se desplaza: una sola barra (la de la clase). */
+  html:has(.dc-pres-raiz), .panel-dentro:has(.dc-pres-raiz){overflow:hidden!important;}
   .dc-pres{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;height:100%;overflow-y:auto;}
   .dc-pres-lado{border-bottom:1px solid ${BORDE};}
   .dc-pres-pie{grid-column:1;}
@@ -1176,7 +1179,7 @@ export default class Clases extends Component {
     </main>
   </div>
 
-  ${v("boton") && html`<button onClick=${this.openActividadModal} title="Nueva clase" aria-label="Nueva clase" class="h-bg" style="position:fixed;bottom:22px;right:22px;width:56px;height:56px;border-radius:50%;background:${ACENTO};--hbg:oklch(33% 0.08 35);color:oklch(97% 0.01 70);font-size:28px;border:none;cursor:pointer;box-shadow:0 6px 18px oklch(30% 0.1 35 / 0.4);display:flex;align-items:center;justify-content:center;font-family:'Fraunces',serif;z-index:50;">+</button>`}
+  ${v("boton") && html`<button onClick=${this.openActividadModal} title="Nueva clase" aria-label="Nueva clase" class="h-bg" style="position:fixed;bottom:calc(22px + ${RC_PIE_ALTO});right:22px;width:56px;height:56px;border-radius:50%;background:${ACENTO};--hbg:oklch(33% 0.08 35);color:oklch(97% 0.01 70);font-size:28px;border:none;cursor:pointer;box-shadow:0 6px 18px oklch(30% 0.1 35 / 0.4);display:flex;align-items:center;justify-content:center;font-family:'Fraunces',serif;z-index:50;">+</button>`}
 
   ${s.actModalOpen && !viendo && this.renderActividadModal()}
   ${s.materiaModal && this.renderMateriaModal()}
@@ -2209,6 +2212,7 @@ export default class Clases extends Component {
           <button class="dc-pres-btn" onClick=${(e) => this.toggleEstado(a.id, lugar(e))} title=${hecha ? "Marcar como planeada" : "Marcar como realizada"} aria-label="Cambiar estado" style="${hecha ? "background:oklch(93% 0.03 145);color:" + VERDE + ";border-color:" + VERDE + ";" : ""}">${I.check}</button>
           <button class="dc-pres-btn" onClick=${() => this.editarAqui(a.id)} title="Editar aquí mismo" aria-label="Editar">${I.lapiz}</button>
           <button class="dc-pres-btn" onClick=${(e) => this.eliminarActividad(a.id, lugar(e))} title="Eliminar" aria-label="Eliminar">${I.basura}</button>`}
+        ${!ed && !this.context.secundario && html`<${BotonDividir} boton=${"height:40px;padding:0 12px;border-radius:10px;border:1px solid " + BORDE + ";background:" + PAPEL + ";color:" + TINTA2 + ";display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;"}/>`}
         <button class="dc-pres-btn" onClick=${this.pantallaCompleta} title="Pantalla completa" aria-label="Pantalla completa">${I.completa}</button>
         ${!ed && html`<button class="dc-pres-btn" onClick=${this.cerrarPresentacion} title="Cerrar (Esc)" aria-label="Cerrar" style="background:${TINTA};color:${PAPEL};border-color:${TINTA};">${I.cerrar}</button>`}
       </div>

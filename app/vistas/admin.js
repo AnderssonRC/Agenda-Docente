@@ -6,6 +6,7 @@ import { db, doc, collection, getDocs, updateDoc, deleteDoc } from "../firebase.
 import { cerrarSesion } from "../session.js";
 import { css } from "../ui.js";
 import { confirmar } from "../dialogo.js";
+import { TERMINOS_VERSION } from "../rescogitans/terminos.js";
 
 css("v-admin", `
   .adm{
@@ -49,6 +50,48 @@ css("v-admin", `
   .adm .mono{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--muted);}
   @media(max-width:640px){ .adm .hideSm{display:none} }
 `);
+
+/** Res Cogitans: quienes aceptaron los Términos y Condiciones (terminos/{uid}) + repetir la bienvenida. */
+function TerminosAceptados() {
+  const [aceptaron, setAceptaron] = useState(null);
+  useEffect(() => {
+    getDocs(collection(db, "terminos"))
+      .then((snap) => {
+        const lista = [];
+        snap.forEach((d) => { const x = d.data(); if (x.aceptado) lista.push({ uid: d.id, ...x }); });
+        lista.sort((a, b) => b.aceptado - a.aceptado);
+        setAceptaron(lista);
+      })
+      .catch((e) => { console.warn(e); setAceptaron("error"); });
+  }, []);
+
+  return html`
+    <div style="margin-top:34px;">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px;">
+        <h2 style="flex:1;">Términos y Condiciones · Res Cogitans</h2>
+        ${window.rcVerBienvenida && html`
+          <button onClick=${() => window.rcVerBienvenida()} style="padding:8px 14px;border-radius:999px;border:1px solid oklch(40% 0.04 50);background:#1a110a;color:#f0cf9c;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;">▶ Ver bienvenida BETA 1.1</button>`}
+      </div>
+      <p class="hint">Docentes que aceptaron los términos de uso, del más reciente al más antiguo. Versión vigente: <span class="mono">${TERMINOS_VERSION}</span>.</p>
+      ${aceptaron === null ? html`<div class="empty">Cargando…</div>`
+      : aceptaron === "error" ? html`<div class="msg">No se pudo leer la colección «terminos». Revisa que la regla de Firestore <span class="mono">terminos/{uid}</span> esté publicada.</div>`
+      : aceptaron.length === 0 ? html`<div class="empty">Nadie ha aceptado todavía.</div>`
+      : html`
+        <table>
+          <thead><tr><th>Docente</th><th>Aceptó</th><th>Versión</th></tr></thead>
+          <tbody>
+            ${aceptaron.map((a) => html`
+              <tr key=${a.uid}>
+                <td>${a.nombre || "(sin nombre)"}</td>
+                <td>${new Date(a.aceptado).toLocaleString("es-CO")}</td>
+                <td>${a.version === TERMINOS_VERSION
+                  ? html`<span class="badge ok">${a.version}</span>`
+                  : html`<span class="badge pend" title="Versión anterior: deberá aceptar de nuevo">${a.version || "—"}</span>`}</td>
+              </tr>`)}
+          </tbody>
+        </table>`}
+    </div>`;
+}
 
 export default function Admin({ sesion }) {
   const miUid = sesion.user.uid;
@@ -153,6 +196,8 @@ export default function Admin({ sesion }) {
                 </tr>`)}
             </tbody>
           </table>`}
+
+        <${TerminosAceptados}/>
       </main>
     </div>`;
 }
