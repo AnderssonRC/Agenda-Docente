@@ -12,8 +12,8 @@ export const MODULOS = [
     titulo: "Diseño de Clase",
     descripcion: "Diseña tus clases: momentos, contenido, recursos y presentación.",
     emoji: "📘", tag: "Planeación",
-    band: "linear-gradient(135deg, oklch(72% 0.1 60), oklch(62% 0.11 48))",
-    tagColor: "oklch(45% 0.11 48)",
+    band: "linear-gradient(135deg, oklch(66% 0.12 68), oklch(47% 0.1 45))",
+    tagColor: "oklch(46% 0.1 52)",
     cargar: () => import("./vistas/clases.js")
   },
   {
@@ -21,8 +21,8 @@ export const MODULOS = [
     titulo: "Participación de Clase",
     descripcion: "Registra la participación de tus estudiantes en cada sesión.",
     emoji: "🙋", tag: "Participación",
-    band: "linear-gradient(135deg, oklch(70% 0.1 40), oklch(58% 0.13 32))",
-    tagColor: "oklch(46% 0.13 34)",
+    band: "linear-gradient(135deg, oklch(66% 0.14 228), oklch(48% 0.16 252))",
+    tagColor: "oklch(47% 0.15 245)",
     cargar: () => import("./vistas/participacion.js")
   },
   {
@@ -30,8 +30,8 @@ export const MODULOS = [
     titulo: "Seguimiento de Estudiantes",
     descripcion: "Da seguimiento al progreso y las situaciones de cada estudiante.",
     emoji: "📈", tag: "Seguimiento",
-    band: "linear-gradient(135deg, oklch(72% 0.1 78), oklch(62% 0.11 68))",
-    tagColor: "oklch(46% 0.12 68)",
+    band: "linear-gradient(135deg, oklch(64% 0.17 32), oklch(47% 0.17 18))",
+    tagColor: "oklch(48% 0.17 25)",
     cargar: () => import("./vistas/seguimiento.js")
   },
   {
@@ -39,14 +39,14 @@ export const MODULOS = [
     titulo: "Planilla de Notas",
     descripcion: "Tu hoja de notas por rejillas, lista para imprimir o exportar a Excel.",
     emoji: "📒", tag: "Evaluación",
-    band: "linear-gradient(135deg, oklch(70% 0.09 150), oklch(58% 0.1 162))",
-    tagColor: "oklch(42% 0.1 160)",
-    cargar: () => import("./vistas/notas.js?v=20261208")   // ?v= : subir al cambiar la planilla (caché de GitHub Pages)
+    band: "linear-gradient(135deg, oklch(66% 0.12 150), oklch(46% 0.1 168))",
+    tagColor: "oklch(44% 0.11 160)",
+    cargar: () => import("./vistas/notas.js?v=20261217")   // ?v= : subir al cambiar la planilla (caché de GitHub Pages)
   }
 ];
 
 export const RUTAS = {
-  "": { titulo: "Agenda Docente", cargar: () => import("./vistas/inicio.js") },
+  "": { titulo: "Agenda Docente", cargar: () => import("./vistas/inicio.js?v=20261217") },
   admin: { titulo: "Administración · Agenda Docente", soloAdmin: true, cargar: () => import("./vistas/admin.js") },
   login: { titulo: "Agenda Docente · Ingreso", cargar: () => import("./vistas/login.js") },
   // Mando externo de la proyección para estudiantes (#/mando?c=CODIGO).

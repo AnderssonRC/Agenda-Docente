@@ -16,7 +16,7 @@ css("v-login", `
       radial-gradient(ellipse 80% 60% at 15% 0%, oklch(30% 0.05 65 / 0.7), transparent 60%),
       radial-gradient(ellipse 70% 50% at 100% 100%, oklch(28% 0.05 50 / 0.6), transparent 55%),
       var(--bg);
-    min-height:100vh;display:flex;align-items:stretch;position:relative;
+    min-height:var(--alto-vista,100vh);display:flex;align-items:stretch;position:relative;
   }
   .lg *{box-sizing:border-box}
   .lg::before{

@@ -43,7 +43,7 @@
 //   notas_asist_<grupo>: tomas de asistencia (se guardan con las notas, cada 3 minutos).
 import { html, Component } from "../lib.js";
 import { watch, saveList } from "../data.js";
-import { uid, css, enFondo, nombresDeListado, conteoTexto, ModuleHeader, Cargando, todayLocal } from "../ui.js";
+import { uid, css, enFondo, nombresDeListado, conteoTexto, ModuleHeader, Cargando, todayLocal, ajustarMenu } from "../ui.js";
 import { confirmar, pedirTexto, notificar, lugar, copiarConAviso } from "../dialogo.js";
 import { descargarXlsx, letraColumna } from "../excel.js?v=20261208";
 import {
@@ -63,6 +63,9 @@ import {
 } from "./notas-calculo.js";
 import { publicarNotas, quitarPublicacion, codigoPublico, enlaceNotas, idEstudiante } from "./notas-publicas-datos.js";
 import { qrDataURL, cargarQR } from "./clases-comun.js";
+// Interconexión: recibe actividades (Diseño de Clase) y participación; envía bajo rendimiento a Seguimiento.
+import { recibirEn, buscarEstudiante } from "../enlaces.js";
+import { enviarA, formulario } from "../enlaces-ui.js";
 
 const TEMA = {
   header: "oklch(28% 0.05 160)", acento: "oklch(58% 0.11 160)",
@@ -97,6 +100,7 @@ const BTN_OK = "flex:1;padding:12px;background:" + ACENTO_BG + ";color:oklch(15%
 
 const SUGERIDOS = ["Competencias", "Desempeños", "Actitudinal", "Autoevaluación", "Coevaluación"];
 const MAX_REJILLAS = 12, MAX_COLUMNAS = 30, MAX_FILAS = 300;
+const NOTA_MAX = 5;   // escala 1 a 5 (para pasar puntos de participación a nota)
 
 const ICONO = {
   imprimir: html`<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M6 9V3h12v6M6 18H4a1 1 0 01-1-1v-6a2 2 0 012-2h14a2 2 0 012 2v6a1 1 0 01-1 1h-2" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6 14h12v7H6z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
@@ -156,12 +160,34 @@ css("v-notas", `
   .pn-th-col .pn-mini{opacity:0;width:18px;height:18px;}
   .pn-th-col:hover .pn-mini,.pn-th-col .pn-mini:focus{opacity:1;}
   .pn-pct{font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:700;color:${ACENTO};background:oklch(97% 0.02 160);border-radius:5px;padding:1px 5px;white-space:nowrap;}
-  .pn-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:95;min-width:250px;background:${PAPEL};border:1px solid ${BORDE};border-radius:11px;padding:5px;box-shadow:0 14px 36px oklch(25% 0.04 160 / 0.24);}
+  .pn-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:95;min-width:min(250px, calc(100vw - 16px));width:max-content;max-width:min(340px, calc(100vw - 16px));box-sizing:border-box;overscroll-behavior:contain;background:${PAPEL};border:1px solid ${BORDE};border-radius:11px;padding:5px;box-shadow:0 14px 36px oklch(25% 0.04 160 / 0.24);}
   .pn-menu button{width:100%;display:flex;align-items:center;gap:9px;padding:9px 10px;border:none;background:transparent;border-radius:7px;font-family:inherit;font-size:13.5px;font-weight:600;color:${TINTA};cursor:pointer;text-align:left;}
   .pn-menu button:hover{background:oklch(94% 0.02 160);}
   .pn-menu button.peligro{color:${ROJO};}
   .pn-menu .pn-op-sub{display:block;font-size:11.5px;font-weight:500;color:${TINTA3};margin-top:1px;}
   .pn-btn:hover{border-color:${ACENTO_BG};color:${ACENTO};}
+
+  /* ----- cabecera de la planilla: nombre + selector arriba, acciones abajo ----- */
+  .pn-cab-wrap{margin-bottom:14px;}
+  .pn-cab{display:flex;align-items:flex-start;gap:10px 18px;}
+  .pn-cab-info{flex:1;min-width:0;}
+  .pn-cab-sel{flex:none;width:min(240px,40%);}
+  .pn-acciones{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin-top:12px;}
+  .pn-acciones .pn-btn{position:relative;}
+  .pn-mas{margin-left:auto;}
+  .pn-mas .pn-btn{height:100%;}
+  .pn-t-corto{display:none;}
+  .pn-activo{width:8px;height:8px;border-radius:50%;background:oklch(62% 0.15 150);flex:none;}
+  /* Angosto (celular o pantalla dividida): selector arriba a todo lo ancho y acciones en cuadrícula. */
+  /* La clase .angosta la pone un ResizeObserver según el ancho real (sirve también en pantalla dividida). */
+  .angosta .pn-cab{flex-direction:column;align-items:stretch;}
+  .angosta .pn-cab-sel{order:-1;width:100%;}
+  .angosta .pn-acciones{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px;}
+  .angosta .pn-mas{margin-left:0;}
+  .angosta .pn-acciones .pn-btn{flex-direction:column;justify-content:center;gap:4px !important;padding:9px 4px !important;font-size:11.5px !important;width:100%;min-height:58px;white-space:normal;text-align:center;line-height:1.15;}
+  .angosta .pn-t-largo{display:none;}
+  .angosta .pn-t-corto{display:inline;}
+  .angosta .pn-activo{position:absolute;top:7px;right:7px;}
   .pn-rep{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:7px;border:1px solid ${BORDE};background:${PAPEL};color:${ACENTO};cursor:pointer;display:none;align-items:center;justify-content:center;padding:0;}
   .pn-rep:hover{background:oklch(93% 0.04 160);}
   .pn-tabla tr:hover .pn-rep,.pn-rep:focus{display:flex;}
@@ -309,8 +335,25 @@ export default class Notas extends Component {
     window.addEventListener("pagehide", this.alSalir);
     window.addEventListener("resize", this.alRedimensionar);
     document.addEventListener("visibilitychange", this.alOcultar);
+    // Bandeja: lo que llega de otros módulos entra a la planilla abierta.
+    this.dejarRecibir = [
+      recibirEn("notas", "actividad", (d) => this.recibirActividad(d)),
+      recibirEn("notas", "participacion", (d) => this.recibirParticipacion(d))
+    ];
   }
+  /** La cabecera se ordena según su ancho real (celular o pantalla dividida = angosta). */
+  medirCabecera = (el) => {
+    if (this.obsCabecera) { this.obsCabecera.disconnect(); this.obsCabecera = null; }
+    if (!el) return;
+    const medir = (w) => { const a = w < 640; if (a !== !!this.state.cabAngosta) this.setState({ cabAngosta: a }); };
+    medir(el.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    this.obsCabecera = new ResizeObserver(([e]) => medir(e.contentRect.width));
+    this.obsCabecera.observe(el);
+  };
   componentWillUnmount() {
+    if (this.obsCabecera) this.obsCabecera.disconnect();
+    this.dejarRecibir.forEach(f => f());
     this.guardarAhora();
     this.dejar && this.dejar();
     this.dejarFilas && this.dejarFilas();
@@ -738,6 +781,174 @@ export default class Notas extends Component {
       ids.forEach(k => delete v[k]);
       return { ...f, v };
     });
+  }
+
+  /* ----- interconexión: lo que llega de otros módulos (bandeja) ----- */
+  // Entra siempre a la planilla ABIERTA (para usar otra, se abre primero) y por
+  // el estado de esta vista, así nunca choca con el guardado cada 3 minutos.
+  planillaParaRecibir() {
+    const p = this.actual();
+    if (!p) throw new Error("Primero crea o abre una planilla.");
+    if (this.state.filasDe !== p.id) throw new Error("La planilla aún está cargando. Intenta de nuevo.");
+    return p;
+  }
+  /** Campos «Rejilla» y «Columna» (nueva o una existente) del formulario de recibir. */
+  camposDestino(p, reemplazaNotas) {
+    const conNotas = (cid) => this.state.filas.filter(f => f.v && String(f.v[cid] || "").trim()).length;
+    return [
+      { id: "rid", label: "Rejilla", tipo: "select", valor: p.rejillas[0].id, opciones: p.rejillas.map(r => ({ valor: r.id, label: r.nombre })) },
+      { id: "cid", label: "Columna", tipo: "select", valor: "nueva", opciones: (v) => {
+          const r = p.rejillas.find(x => x.id === v.rid) || p.rejillas[0];
+          return [{ valor: "nueva", label: "+ Columna nueva al final" }, ...r.columnas.map(c => {
+            const n = conNotas(c.id);
+            return { valor: c.id, label: c.nombre + (n ? " · " + plural(n, "nota") + (reemplazaNotas ? " (se reemplazan)" : "") : " · vacía") };
+          })];
+        } }
+    ];
+  }
+  /** Crea la columna o cambia la elegida y guarda la planilla. Devuelve { col, rejilla }. */
+  ponerColumna(rid, cid, cambios, conFecha) {
+    const p = this.actual();
+    const r = p.rejillas.find(x => x.id === rid) || p.rejillas[0];
+    const antes = cid !== "nueva" && r.columnas.find(c => c.id === cid);
+    if (!antes && r.columnas.length >= MAX_COLUMNAS) throw new Error("La rejilla «" + r.nombre + "» ya tiene " + MAX_COLUMNAS + " columnas.");
+    const col = antes ? { ...antes, ...cambios } : { id: uid(), ...cambios };
+    Object.keys(col).forEach(k => { if (col[k] === "") delete col[k]; });
+    if (conFecha && !col.fecha) col.fecha = todayLocal();
+    const columnas = antes ? r.columnas.map(c => c.id === col.id ? col : c) : [...r.columnas, col];
+    this.guardarPlanilla({ ...p, rejillas: p.rejillas.map(x => x.id === r.id ? { ...x, columnas } : x) });
+    return { col, rejilla: r };
+  }
+  otraPlanillaTexto() { return this.state.planillas.length > 1 ? " Para usar otra planilla, ábrela primero." : ""; }
+
+  /** Diseño de Clase → columna (actividad por calificar) con su descripción. */
+  async recibirActividad(d) {
+    const p = this.planillaParaRecibir();
+    const v = await formulario({
+      titulo: "Recibir actividad por calificar", icono: "📘", color: ACENTO,
+      mensaje: "Va a la planilla «" + p.nombre + "»." + this.otraPlanillaTexto(),
+      campos: [
+        ...this.camposDestino(p, false),
+        { id: "nombre", label: "Título corto de la columna", valor: d.titulo || "",
+          ayuda: (x) => x.cid === "nueva" ? "" : "La columna elegida toma este nombre; sus notas se conservan." },
+        { id: "descripcion", label: "Actividad a realizar", tipo: "area", valor: d.actividad || "", ayuda: "Solo sale en el reporte a padres." }
+      ],
+      validar: (x) => x.nombre.trim() ? "" : "Escribe el título de la columna.",
+      aceptar: "Agregar a la planilla"
+    });
+    if (!v) return false;
+    if (!this.actual() || this.actual().id !== p.id) throw new Error("Cambiaste de planilla. Vuelve a intentarlo.");
+    const { col, rejilla } = this.ponerColumna(v.rid, v.cid, { nombre: v.nombre.trim(), descripcion: v.descripcion.trim() });
+    return "Actividad «" + col.nombre + "» en " + rejilla.nombre + " · " + p.nombre;
+  }
+
+  /** Participación → una columna con nota para cada estudiante (se reconocen por el nombre). */
+  async recibirParticipacion(d) {
+    const p = this.planillaParaRecibir();
+    const regs = (d.registros || []).filter(r => r && String(r.estudiante || "").trim());
+    const faltan = regs.filter(r => !buscarEstudiante(this.state.filas, r.estudiante));
+    const maximo = Math.max(0, Number(d.maximo) || 0, ...regs.map(r => Number(r.puntos) || 0));
+    const nota = (pts, v) => {
+      const n = Math.max(0, Number(pts) || 0), min = Math.max(0, Number(v.minima) || 0);
+      if (v.modo === "puntos") return unDecimal(Math.min(NOTA_MAX, Math.max(min, n)));
+      const ref = v.modo === "meta" ? Number(v.meta) : maximo;
+      if (!(ref > 0)) return unDecimal(min);
+      return unDecimal(Math.min(NOTA_MAX, min + (NOTA_MAX - min) * n / ref));
+    };
+    const max = fmtNum(NOTA_MAX);
+    const v = await formulario({
+      titulo: "Recibir participación", icono: "🙋", color: ACENTO,
+      mensaje: plural(regs.length, "estudiante") + (d.curso ? " · " + d.curso : "") + (d.periodo ? " · " + d.periodo : "") +
+        "\nVa a la planilla «" + p.nombre + "»: " + (regs.length - faltan.length) + " de " + regs.length + " están en ella." + this.otraPlanillaTexto(),
+      campos: [
+        ...this.camposDestino(p, true),
+        { id: "nombre", label: "Nombre de la columna", valor: "Participación" + (d.periodo && d.periodo !== "Todas las fechas" ? " " + d.periodo : "") },
+        { id: "modo", label: "Cómo pasar los puntos a nota", tipo: "select", valor: "proporcional", opciones: [
+          { valor: "proporcional", label: "Proporcional: quien más tiene (" + maximo + " pts) saca " + max },
+          { valor: "meta", label: "Con una meta: tantos puntos = " + max },
+          { valor: "puntos", label: "Los puntos tal cual (hasta " + max + ")" }
+        ] },
+        { id: "meta", label: "Puntos para sacar " + max, tipo: "numero", valor: maximo || 10, visible: (x) => x.modo === "meta" },
+        { id: "minima", label: "Nota mínima", tipo: "numero", valor: 1, paso: "0.1", ayuda: "La que saca quien no tiene puntos." },
+        { id: "faltan", label: "Los que no están en la planilla (" + faltan.length + ")", tipo: "select", valor: "omitir", visible: () => faltan.length > 0,
+          opciones: [{ valor: "omitir", label: "No ponerlos" }, { valor: "agregar", label: "Agregarlos como filas nuevas" }],
+          ayuda: faltan.slice(0, 6).map(r => r.estudiante).join(", ") + (faltan.length > 6 ? "…" : "") },
+        { tipo: "info", texto: (x) => "Así queda: " + regs.slice(0, 4).map(r => r.estudiante + " " + r.puntos + " pts → " + fmtNum(nota(r.puntos, x))).join(" · ") + (regs.length > 4 ? "…" : "") }
+      ],
+      validar: (x) => {
+        if (!x.nombre.trim()) return "Escribe el nombre de la columna.";
+        if (x.modo === "meta" && !(Number(x.meta) > 0)) return "La meta debe ser mayor que 0.";
+        const mn = Number(x.minima);
+        return x.minima === "" || !(mn >= 0 && mn < NOTA_MAX) ? "La nota mínima va de 0 a menos de " + max + "." : "";
+      },
+      aceptar: "Poner las notas"
+    });
+    if (!v) return false;
+    if (!this.actual() || this.actual().id !== p.id || this.state.filasDe !== p.id) throw new Error("Cambiaste de planilla. Vuelve a intentarlo.");
+    const { col } = this.ponerColumna(v.rid, v.cid, { nombre: v.nombre.trim() }, true);
+    let filas = this.state.filas.slice(), puestas = 0, nuevas = 0, sinFila = 0;
+    regs.forEach(r => {
+      const valor = fmtNum(nota(r.puntos, v));
+      const f = buscarEstudiante(filas, r.estudiante);
+      if (f) { filas = filas.map(x => x.id === f.id ? { ...x, v: { ...(x.v || {}), [col.id]: valor } } : x); puestas++; return; }
+      if (v.faltan !== "agregar") { sinFila++; return; }
+      // Primero se usan las filas vacías; luego se añaden al final.
+      const vacia = filas.find(x => !tieneDatos(x));
+      if (vacia) filas = filas.map(x => x.id === vacia.id ? { ...x, nombre: r.estudiante.trim(), v: { ...(x.v || {}), [col.id]: valor } } : x);
+      else if (filas.length < MAX_FILAS) filas.push({ id: uid(), nombre: r.estudiante.trim(), v: { [col.id]: valor } });
+      else { sinFila++; return; }
+      nuevas++;
+    });
+    // Se guarda enseguida (no a los 3 minutos): ya quedó marcado como recibido.
+    this.pendiente = p.id;
+    this.setState({ filas }, () => this.guardarAhora());
+    return plural(puestas + nuevas, "nota puesta", "notas puestas") + " en «" + col.nombre + "»" +
+      (nuevas ? " · " + plural(nuevas, "estudiante nuevo", "estudiantes nuevos") : "") + (sinFila ? " · " + sinFila + " sin fila" : "");
+  }
+
+  /* ----- interconexión: bajo rendimiento → Seguimiento de Estudiantes ----- */
+  rendimientoDe(p, f) {
+    const a = analizarEstudiante(p, f, this.state.filas, todayLocal());
+    const fin = notaFinal(p, f);
+    const conNota = (x) => ({ nombre: x.nombre, nota: unDecimal(x.nota) });
+    return {
+      estudiante: f.nombre.trim(), final: fin === null ? null : unDecimal(fin),
+      noPresentadas: a.noPresentadas.map(x => x.nombre), rehacer: a.rehacer.map(conNota), mejorar: a.mejorar.map(conNota)
+    };
+  }
+  enviarRendimiento(filas, ancla) {
+    const p = this.actual();
+    if (!p || !filas.length) return;
+    enviarA({
+      de: "notas", para: "seguimiento", tipo: "rendimiento", ancla,
+      datos: { planilla: p.nombre, aprobar: aprobarDe(p), estudiantes: filas.map(f => this.rendimientoDe(p, f)) }
+    });
+  }
+  /** Menú ⋮: todos los estudiantes con bajo rendimiento de la planilla. */
+  async enviarBajoRendimiento(ancla) {
+    this.setState({ menu: null });
+    const p = this.actual();
+    if (!p || this.state.filasDe !== p.id) { notificar("La planilla aún está cargando", ancla, "error"); return; }
+    const hoy = todayLocal();
+    const con = this.state.filas.filter(f => f.nombre && f.nombre.trim());
+    const bajo = new Set(con.filter(f => colorDe(p, notaFinal(p, f)) === "rojo").map(f => f.id));
+    const pend = new Set(con.filter(f => { const a = analizarEstudiante(p, f, this.state.filas, hoy); return a.noPresentadas.length + a.rehacer.length > 0; }).map(f => f.id));
+    const elegidos = (x) => con.filter(f => bajo.has(f.id) || (x.criterio === "pendientes" && pend.has(f.id)));
+    const v = await formulario({
+      titulo: "Enviar bajo rendimiento a Seguimiento", icono: "📉", color: ACENTO,
+      mensaje: "Cada estudiante queda en Seguimiento de Estudiantes con una situación «Bajo rendimiento académico» y el detalle de sus notas.",
+      campos: [
+        { id: "criterio", label: "¿A quiénes?", tipo: "select", valor: "rojo", opciones: [
+          { valor: "rojo", label: "Nota final menor que " + fmtNum(aprobarDe(p)) },
+          { valor: "pendientes", label: "Nota final baja o con actividades sin presentar o por volver a hacer" }
+        ] },
+        { tipo: "info", texto: (x) => { const l = elegidos(x); return l.length ? plural(l.length, "estudiante") + ": " + l.slice(0, 8).map(f => f.nombre.trim()).join(", ") + (l.length > 8 ? "…" : "") : "Nadie cumple este criterio por ahora."; } }
+      ],
+      validar: (x) => elegidos(x).length ? "" : "No hay estudiantes para enviar.",
+      aceptar: "Enviar a Seguimiento"
+    });
+    if (!v) return;
+    this.enviarRendimiento(elegidos(v), ancla);
   }
 
   /* ----- filas y celdas ----- */
@@ -1189,7 +1400,7 @@ export default class Notas extends Component {
   render(_, s) {
     const p = this.actual();
     return html`
-<div class=${s.movil ? "pn-movil" : ""} style="min-height:100vh;background:${FONDO};display:flex;flex-direction:column;">
+<div class=${s.movil ? "pn-movil" : ""} style="min-height:var(--alto-vista,100vh);background:${FONDO};display:flex;flex-direction:column;">
   <${ModuleHeader} tema=${TEMA} titulo=${s.movil ? "Notas" : "Planilla de Notas"} compacto>
     <button onClick=${() => this.abrirNueva()} class="h-bg" style="display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:8px;border:none;background:${ACENTO_BG};--hbg:oklch(68% 0.12 160);color:oklch(15% 0.03 160);font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;">${s.movil ? "+ Nueva" : "+ Nueva planilla"}</button>
   <//>
@@ -1264,29 +1475,39 @@ export default class Notas extends Component {
     let alertasN = 0;
     faltas.forEach(n => { if (enAlerta(n)) alertasN++; });
 
+    // Cabecera en dos filas: (1) nombre de la planilla, datos y guardado, con el
+    // selector de planilla; (2) barra de acciones. En espacio angosto (celular o
+    // pantalla dividida) las acciones son una cuadrícula pareja de ícono + texto corto.
+    const texto = (largo, corto) => html`<span class="pn-t-largo">${largo}</span><span class="pn-t-corto">${corto}</span>`;
     return html`
-      <div style="display:flex;align-items:center;gap:10px 12px;margin-bottom:12px;flex-wrap:wrap;">
-        ${s.planillas.length > 1 && html`
-          <select value=${p.id} onChange=${(e) => this.elegir(e.target.value, e.currentTarget)} aria-label="Elegir planilla" style="${INPUT}width:auto;max-width:220px;padding:8px 10px;font-weight:700;">
-            ${s.planillas.map(x => html`<option key=${x.id} value=${x.id}>${x.nombre}</option>`)}
-          </select>`}
-        <div style="flex:1;min-width:200px;">
-          <div style="font-family:'Fraunces',serif;font-size:clamp(20px,3vw,25px);font-weight:600;color:${TINTA};line-height:1.15;">${p.nombre}</div>
+      <div class=${"pn-cab-wrap" + (s.cabAngosta ? " angosta" : "")} ref=${this.medirCabecera}>
+      <div class="pn-cab">
+        <div class="pn-cab-info">
+          <div style="font-family:'Fraunces',serif;font-size:clamp(20px,3vw,25px);font-weight:600;color:${TINTA};line-height:1.15;overflow-wrap:anywhere;">${p.nombre}</div>
           <div style="font-size:12.5px;color:${TINTA2};margin-top:2px;">${plural(s.filas.length, "fila")} · ${p.rejillas.map(r => r.nombre + (tienePeso(r) ? " " + fmtNum(r.peso) + "%" : "")).join(" · ")}</div>
           ${this.renderIndicador()}
         </div>
-        <button class="pn-btn" onClick=${(e) => this.imprimir(lugar(e))} style=${BTN} title="Imprimir la planilla (Ctrl+P)">${ICONO.imprimir} Imprimir</button>
-        <button class="pn-btn" onClick=${(e) => this.exportarExcel(lugar(e))} style=${BTN} title="Descargar como archivo de Excel (.xlsx)">${ICONO.excel} ${s.movil ? "Excel" : "Exportar a Excel"}</button>
-        <button class="pn-btn" onClick=${(e) => this.abrirReporte(null, lugar(e))} style=${BTN} title="Enviar reporte a padre de familia: PDF, WhatsApp o correo">${ICONO.reporte} ${s.movil ? "Padres" : "Reporte a padres"}</button>
+        ${s.planillas.length > 1 && html`
+          <label class="pn-cab-sel">
+            <span style="display:block;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:${TINTA3};margin-bottom:4px;">Planilla</span>
+            <select value=${p.id} onChange=${(e) => this.elegir(e.target.value, e.currentTarget)} aria-label="Elegir planilla" style="${INPUT}padding:8px 10px;font-weight:700;">
+              ${s.planillas.map(x => html`<option key=${x.id} value=${x.id}>${x.nombre}</option>`)}
+            </select>
+          </label>`}
+      </div>
+      <div class="pn-acciones">
+        <button class="pn-btn" onClick=${(e) => this.imprimir(lugar(e))} style=${BTN} title="Imprimir la planilla (Ctrl+P)">${ICONO.imprimir} ${texto("Imprimir", "Imprimir")}</button>
+        <button class="pn-btn" onClick=${(e) => this.exportarExcel(lugar(e))} style=${BTN} title="Descargar como archivo de Excel (.xlsx)">${ICONO.excel} ${texto("Exportar a Excel", "Excel")}</button>
+        <button class="pn-btn" onClick=${(e) => this.abrirReporte(null, lugar(e))} style=${BTN} title="Enviar reporte a padre de familia: PDF, WhatsApp o correo">${ICONO.reporte} ${texto("Reporte a padres", "Padres")}</button>
         <button class="pn-btn" onClick=${() => this.abrirEnlace()} style=${BTN} title="Enlace y QR para que los estudiantes vean sus notas desde el celular">
-          ${ICONO.qr} ${s.movil ? "QR" : "Notas en línea"}
-          ${p.publico && html`<span title="Enlace activo" style="width:8px;height:8px;border-radius:50%;background:oklch(62% 0.15 150);"></span>`}
+          ${ICONO.qr} ${texto("Notas en línea", "En línea")}
+          ${p.publico && html`<span class="pn-activo" title="Enlace activo"></span>`}
         </button>
-        <div style="position:relative;">
-          <button class="pn-btn" onClick=${() => this.setState(st => ({ menu: st.menu === "planilla" ? null : "planilla" }))} aria-haspopup="menu" aria-expanded=${s.menu === "planilla"} aria-label="Opciones de la planilla" title="Opciones de la planilla" style="${BTN}padding:9px 10px;">${I.puntos}</button>
+        <div class="pn-mas" style="position:relative;">
+          <button class="pn-btn" onClick=${() => this.setState(st => ({ menu: st.menu === "planilla" ? null : "planilla" }))} aria-haspopup="menu" aria-expanded=${s.menu === "planilla"} aria-label="Opciones de la planilla" title="Opciones de la planilla" style="${BTN}padding:9px 10px;">${I.puntos}${texto("", "Más")}</button>
           ${s.menu === "planilla" && html`
             <div style="position:fixed;inset:0;z-index:90;" onClick=${() => this.setState({ menu: null })}></div>
-            <div class="pn-menu" role="menu">
+            <div class="pn-menu" role="menu" ref=${ajustarMenu}>
               <button role="menuitem" onClick=${() => this.abrirPesos()}>
                 <span style="color:${ACENTO};display:flex;flex:none;">${ICONO.porcentaje}</span>
                 <span><span>Porcentajes y nota para aprobar</span><span class="pn-op-sub">Cuánto vale cada rejilla y columna</span></span>
@@ -1303,11 +1524,16 @@ export default class Notas extends Component {
                 <span style="color:${ACENTO};display:flex;flex:none;">${ICONO.qr}</span>
                 <span><span>Carnets QR de los estudiantes</span><span class="pn-op-sub">PDF en hoja carta para recortar · sirven para tomar asistencia con QR</span></span>
               </button>
+              <button role="menuitem" onClick=${(e) => this.enviarBajoRendimiento(lugar(e))}>
+                <span style="display:flex;flex:none;font-size:15px;" aria-hidden="true">📈</span>
+                <span><span>Enviar bajo rendimiento a Seguimiento</span><span class="pn-op-sub">Los de nota baja quedan en Seguimiento de Estudiantes con el detalle de sus notas</span></span>
+              </button>
               <button role="menuitem" onClick=${(e) => this.agregarRejilla(lugar(e))}>${I.curso} Añadir rejilla</button>
               <button role="menuitem" onClick=${(e) => this.renombrarPlanilla(lugar(e))}>${I.lapiz} Cambiar nombre</button>
               <button role="menuitem" class="peligro" onClick=${(e) => this.eliminarPlanilla(lugar(e))}>${I.basura} Eliminar planilla</button>
             </div>`}
         </div>
+      </div>
       </div>
 
       <div class="pn-tabs" role="tablist" aria-label="Notas o asistencia" style="max-width:380px;margin-bottom:12px;">
@@ -1657,7 +1883,9 @@ export default class Notas extends Component {
               </div>
               ${nota("Abre el correo con destinatario, asunto y mensaje listos: solo toca Enviar. Para adjuntar el PDF, descárgalo en la pestaña PDF (o usa «Compartir PDF» en el celular).")}`}`}
 
-          <div style="display:flex;justify-content:flex-end;margin-top:18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px;">
+            <button onClick=${(e) => this.enviarRendimiento([c.f], lugar(e))} title="Registrar el bajo rendimiento de este estudiante en Seguimiento de Estudiantes"
+              style="${BTN_CANCELAR}color:${ACENTO};font-weight:700;display:flex;align-items:center;gap:6px;"><span aria-hidden="true">📈</span> Enviar a Seguimiento</button>
             <button onClick=${cerrar} style=${BTN_CANCELAR}>Cerrar</button>
           </div>
         </div>

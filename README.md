@@ -57,6 +57,45 @@ Para guardar datos, usa `watch([...claves], cb)` y `saveList(clave, lista)`
 de `app/data.js`. Cada clave se guarda en `usuarios/{uid}/datos/{clave}`, y las
 reglas ya permiten que cada docente lea y escriba solo las suyas.
 
+## Interconexión entre módulos (bandeja de envíos)
+
+Diseño de Clase, Participación, Seguimiento y Planilla de Notas pueden
+**enviarse datos** entre sí (un nombre con una nota, una clase, una lista de
+estudiantes…). Funciona como un buzón:
+
+1. Un módulo **envía** un paquete (`enviarA` de `app/enlaces-ui.js`, o el
+   componente `BotonEnviar`). Si puede ir a varios módulos, el docente elige.
+2. El paquete queda en la **bandeja** (`usuarios/{uid}/datos/enlaces_bandeja`):
+   espera aunque el destino no esté abierto, llega al instante en pantalla
+   dividida y se ve en todos los dispositivos. No requiere cambiar las reglas.
+3. En el encabezado de cada módulo, el botón **Bandeja** muestra cuántos
+   envíos esperan (también aparece en las tarjetas del Inicio). Ahí se
+   **reciben**, se **descartan**, se ven los **enviados** y el **historial**
+   (lo cerrado se borra solo a los 30 días).
+4. **Recibir** aplica el paquete con el receptor que registra la vista de
+   destino: `recibirEn("notas", "notas", fn)`. Mientras un módulo no tenga
+   receptor para un tipo, el botón Recibir aparece apagado y el envío se guarda.
+
+Tipos disponibles (`TIPOS` en `app/enlaces.js`): `estudiantes`, `notas`,
+`clase`, `actividad`, `participacion`, `rendimiento`, `situacion` y `texto`.
+
+**Conexiones activas:**
+
+| Envío | Desde | Llega a | Qué hace al recibir |
+|---|---|---|---|
+| Actividad por calificar | Diseño de Clase → menú ⋮ de la clase | Planilla | Columna nueva (o una existente) con el título y la actividad a realizar como descripción |
+| Participación | Participación → «Enviar a Planilla» (la lista que se ve) o la ficha del estudiante | Planilla | Columna con nota por estudiante: proporcional al que más puntos tiene, con meta de puntos o puntos tal cual; nota mínima configurable; los que no están se omiten o se agregan |
+| Bajo rendimiento académico | Planilla → Reporte a padres (un estudiante) o menú ⋮ (todos los de nota baja) | Seguimiento | Situación «Bajo rendimiento académico» con nota final, no presentadas, volver a hacer y mejorar; los que no están se agregan a un curso |
+
+En la Planilla lo recibido entra a la **planilla abierta** (para usar otra, se
+abre primero) y se guarda en el momento. Los estudiantes se
+reconocen entre módulos por su nombre completo normalizado
+(`buscarEstudiante`, `cruzarEstudiantes`). Para leer datos de otro módulo
+(p. ej. elegir planilla) usa `leerModulo` / `filasPlanilla`; para **cambiarlos**,
+siempre se envía un paquete: nunca se escribe directo en las claves de otro módulo.
+
+Archivos: `app/enlaces.js` (núcleo) y `app/enlaces-ui.js` (bandeja y envío).
+
 ## Por qué es rápida
 
 - Firebase y la sesión se cargan **una sola vez**; moverse entre módulos no recarga la página.

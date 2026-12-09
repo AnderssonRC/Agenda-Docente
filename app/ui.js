@@ -2,6 +2,10 @@
 import { html, useState, useContext, useEffect } from "./lib.js";
 import { MODULOS } from "./rutas.js";
 import { PanelCtx, abrirDivision, cerrarDivision, ANCHO_DIVISION } from "./panel.js";
+// Bandeja de envíos entre módulos (interconexión): va en el encabezado de cada módulo.
+import { BotonBandeja } from "./enlaces-ui.js";
+
+const ES_MODULO = new Set(MODULOS.map(m => m.ruta));
 
 /* ---------- utilidades ---------- */
 
@@ -33,6 +37,36 @@ export function css(id, texto) {
   s.id = id;
   s.textContent = texto;
   document.head.appendChild(s);
+}
+
+/**
+ * Menú desplegable que nunca se sale de la pantalla (ni del panel, en pantalla
+ * dividida): se usa como ref del menú → <div class="…menu" ref=${ajustarMenu}>.
+ * Lo corre a la derecha o a la izquierda lo necesario y, si no cabe a lo alto,
+ * lo deja con desplazamiento.
+ */
+export function ajustarMenu(el) {
+  if (!el) return;
+  el.style.transform = "";
+  el.style.maxWidth = "";
+  // En pantalla dividida el límite es el panel; si no, la ventana.
+  const panel = el.closest(".panel-dentro");
+  const b = panel && panel.clientWidth ? panel.getBoundingClientRect() : { left: 0, right: window.innerWidth, top: 0, bottom: window.innerHeight };
+  const margen = 8;
+  const ancho = Math.min(window.innerWidth, b.right) - Math.max(0, b.left) - margen * 2;
+  const maxCss = parseFloat(getComputedStyle(el).maxWidth) || Infinity;
+  if (ancho < maxCss) el.style.maxWidth = Math.max(200, ancho) + "px";
+  const r = el.getBoundingClientRect();
+  const izq = Math.max(0, b.left) + margen, der = Math.min(window.innerWidth, b.right) - margen;
+  let dx = 0;
+  if (r.left < izq) dx = izq - r.left;
+  else if (r.right > der) dx = der - r.right;
+  if (dx) el.style.transform = "translateX(" + Math.round(dx) + "px)";
+  const abajo = Math.min(window.innerHeight, b.bottom) - margen;
+  if (r.bottom > abajo) {
+    el.style.maxHeight = Math.max(160, abajo - r.top) + "px";
+    el.style.overflowY = "auto";
+  }
 }
 
 /** Cierra un modal solo si el clic fue en el fondo oscuro, no dentro de la tarjeta. */
@@ -100,6 +134,7 @@ export function ModuleHeader({ tema, titulo, children, compacto }) {
           <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:${tema.sub};margin-top:2px;">${fechaHoyTexto()}</div>
         </div>
         ${children}
+        ${ES_MODULO.has(ctx.ruta) && html`<${BotonBandeja} modulo=${ctx.ruta} tema=${tema}/>`}
         ${!ctx.secundario && html`<${BotonDividir} tema=${tema}/>`}
       </div>
     </header>`;

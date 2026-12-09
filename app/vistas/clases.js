@@ -6,11 +6,12 @@
 //   clases_cursos: { nombre, color, notas }   (opciones de cada curso)
 import { html, Component, createRef } from "../lib.js";
 import { watch, saveList } from "../data.js";
-import { uid, todayLocal, enFondo, css, ModuleHeader, Cargando, BotonDividir } from "../ui.js";
+import { uid, todayLocal, enFondo, css, ModuleHeader, Cargando, BotonDividir, ajustarMenu } from "../ui.js";
 import { PanelCtx } from "../panel.js";
 import { RC_PIE_ALTO } from "../rescogitans/pie.js";
 import { escapar, parsearIA, promptIA, promptSemanaIA, parsearSemanaIA, fechaConDia, DIAS_SEMANA } from "./clases-ia.js";
 import { confirmar, avisar, pedirTexto, notificar, lugar, copiarConAviso } from "../dialogo.js";
+import { enviarA, formulario } from "../enlaces-ui.js";
 import { Medio, VisorImagen, partirMedios, htmlMedio, esURL } from "./medios.js";
 import {
   parseKeywords, parseEnlaces, nombreEnlace, hrefSeguro, fechaLarga, mezcla, tintaSobre,
@@ -60,7 +61,7 @@ css("v-clases", `
   .dc-velo{position:absolute;inset:0;z-index:55;background:oklch(20% 0.02 50 / 0.3);}
   .dc-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:start;}
   @container (min-width:820px){
-    .dc-barra{position:sticky;top:0;height:100vh;box-shadow:none;width:270px;flex:none;}
+    .dc-barra{position:sticky;top:0;height:var(--alto-vista,100vh);box-shadow:none;width:270px;flex:none;}
     .dc-velo{display:none;}
   }
   @container (min-width:1060px){ .dc-grid{grid-template-columns:minmax(0,1fr) 310px;} }
@@ -186,6 +187,18 @@ function avancePeriodo(p, hoy) {
 const ESTADO_P = { actual: "En curso", proximo: "Próximo", terminado: "Terminado" };
 
 const minutosTotales = (ms) => (ms || []).reduce((s, m) => s + (parseInt(m.minutos, 10) || 0), 0);
+/**
+ * "Actividad a realizar" de una clase, para enviarla a la Planilla: el momento
+ * de materialización (Recuerdo, taller, producto, evaluación…) si lo hay; si no,
+ * el último momento con detalle; si no, la descripción o el objetivo.
+ */
+const MOMENTO_ACTIVIDAD = /recuerdo|materializ|activid|taller|producto|evalua|tarea|entrega/i;
+function actividadDeClase(a) {
+  const ms = (a.momentos || []).filter(m => (m.detalle || "").trim());
+  const m = ms.find(x => MOMENTO_ACTIVIDAD.test(x.nombre || "")) || ms[ms.length - 1];
+  const t = m ? m.detalle : textoPlano(a.descripcion) || a.objetivo || "";
+  return String(t).trim().slice(0, 1500);
+}
 function sello(hecha) {
   return {
     texto: hecha ? "✓ realizada" : "planeada",
@@ -1033,6 +1046,27 @@ export default class Clases extends Component {
     saveList("actividades", actividades);
     notificar(a && a.destacada ? "Se quitó el destacado" : "Clase destacada: ahora va primero", ancla);
   }
+  /** Interconexión: la clase va a la Planilla de Notas como actividad por calificar (título + actividad a realizar). */
+  async enviarActividad(a, ancla) {
+    this.setState({ menu: null });
+    const m = this.state.materias.find(x => x.id === a.materiaId);
+    const v = await formulario({
+      titulo: "Enviar a Planilla como actividad", icono: "📘",
+      mensaje: "Llega a la bandeja de la Planilla de Notas. Allí eliges en qué planilla y rejilla queda la columna.",
+      campos: [
+        { id: "titulo", label: "Título de la actividad", valor: a.titulo || "" },
+        { id: "actividad", label: "Actividad a realizar", tipo: "area", valor: actividadDeClase(a), placeholder: "Qué deben entregar o hacer los estudiantes",
+          ayuda: "En la planilla queda como descripción de la columna (sale en el reporte a padres)." }
+      ],
+      validar: (x) => x.titulo.trim() ? "" : "Escribe el título de la actividad.",
+      aceptar: "Enviar"
+    });
+    if (!v) return;
+    enviarA({
+      de: "clases", para: "notas", tipo: "actividad", ancla,
+      datos: { titulo: v.titulo.trim(), actividad: v.actividad.trim(), fecha: a.fecha || "", materia: m ? m.nombre : "", curso: m && cursoDe(m) !== SIN_CURSO ? cursoDe(m) : "" }
+    });
+  }
   irMomento(delta) {
     const a = this.state.actividades.find(x => x.id === this.state.viewingId);
     const n = a && a.momentos ? a.momentos.length : 0;
@@ -1100,7 +1134,7 @@ export default class Clases extends Component {
     const viendo = s.viewingId ? s.actividades.find(a => a.id === s.viewingId) : null;
 
     return html`
-<div class="dc-raiz" style="min-height:100vh;background:${FONDO};display:flex;flex-direction:column;">
+<div class="dc-raiz" style="min-height:var(--alto-vista,100vh);background:${FONDO};display:flex;flex-direction:column;">
 
   ${v("encabezado") && html`
   <${ModuleHeader} tema=${TEMA} titulo="Diseño de Clase" compacto>
@@ -1224,7 +1258,7 @@ export default class Clases extends Component {
         </button>
         ${abierto && html`
           <div style="position:fixed;inset:0;z-index:90;" onClick=${() => this.setState({ menu: null })}></div>
-          <div class="dc-menu" role="menu" style="min-width:260px;max-height:70vh;overflow-y:auto;">
+          <div class="dc-menu" role="menu" style="min-width:260px;max-height:70vh;overflow-y:auto;" ref=${ajustarMenu}>
             ${grupos.map(([t, ps]) => html`
               <div style="font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:${TINTA3};padding:8px 10px 3px;">${t}</div>
               ${ps.map(item)}`)}
@@ -1334,7 +1368,7 @@ export default class Clases extends Component {
     const periodoB = this.periodoVista(hoy);
     const menuDe = (clave, items) => s.menu === clave && html`
       <div style="position:fixed;inset:0;z-index:90;" onClick=${(e) => { e.stopPropagation(); this.setState({ menu: null }); }}></div>
-      <div class="dc-menu" onClick=${(e) => e.stopPropagation()}>${items}</div>`;
+      <div class="dc-menu" onClick=${(e) => e.stopPropagation()} ref=${ajustarMenu}>${items}</div>`;
     const puntos = (clave) => html`
       <button class="dc-puntos" aria-label="Opciones" title="Opciones" onClick=${(e) => { e.stopPropagation(); this.setState(st => ({ menu: st.menu === clave ? null : clave })); }}>${I.puntos}</button>`;
 
@@ -1454,9 +1488,10 @@ export default class Clases extends Component {
     </div>
     ${abierto && html`
       <div style="position:fixed;inset:0;z-index:90;" onClick=${() => this.setState({ menu: null })}></div>
-      <div class="dc-menu" role="menu" style="top:44px;right:8px;">
+      <div class="dc-menu" role="menu" style="top:44px;right:8px;" ref=${ajustarMenu}>
         <button role="menuitem" onClick=${() => this.editarDesdeLista(a.id)}>${I.lapiz} Editar</button>
         <button role="menuitem" onClick=${(e) => this.destacar(a.id, lugar(e))} style="${dest ? "" : "color:oklch(45% 0.1 75);"}">${dest ? I.estrella : I.estrellaLlena} ${dest ? "Quitar destacado" : "Destacar"}</button>
+        <button role="menuitem" onClick=${(e) => this.enviarActividad(a, lugar(e))}><span aria-hidden="true" style="width:16px;text-align:center;">📒</span> Enviar a Planilla como actividad</button>
         <button role="menuitem" class="peligro" onClick=${(e) => { const l = lugar(e); this.setState({ menu: null }); this.eliminarActividad(a.id, l); }}>${I.basura} Eliminar</button>
       </div>`}
     </div>`;

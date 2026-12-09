@@ -5,7 +5,7 @@
 import { html, render, useState, useEffect } from "./lib.js";
 import { getSession, onSession } from "./session.js";
 import { onDataError, watch } from "./data.js";
-import { RUTAS, MODULOS } from "./rutas.js?v=20261208";
+import { RUTAS, MODULOS } from "./rutas.js?v=20261217";
 import {
   PanelCtx, onDivision, abrirDivision, cerrarDivision, pantallaAmplia,
   leerOcultos, CLAVE_CONFIG
@@ -35,7 +35,7 @@ function useRuta() {
 
 function Splash() {
   return html`
-    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:oklch(96% 0.012 75);">
+    <div style="min-height:var(--alto-vista,100vh);display:flex;align-items:center;justify-content:center;background:oklch(96% 0.012 75);">
       <img src="logo-192.png" alt="" style="width:64px;height:64px;border-radius:16px;opacity:.85;"/>
     </div>`;
 }
@@ -65,12 +65,14 @@ function pintarCarga() {
 }
 function quitarArranque() {
   const el = document.getElementById("arranque");
-  if (!el || carga.fuera) return;
+  if (!el || carga.fuera) { document.documentElement.classList.remove("cargando"); return; }
   carga.fuera = true;
   const barra = document.getElementById("arranque-barra");
   if (barra) barra.style.width = "100%";
   setTimeout(() => {
     el.classList.add("fuera");
+    // Se libera el desplazamiento mientras la bienvenida se desvanece (sin saltos a la vista).
+    document.documentElement.classList.remove("cargando");
     setTimeout(() => el.remove(), 550);
   }, 250);
 }
@@ -182,6 +184,14 @@ function App() {
   }, [nombre, dentro, segunda]);
 
   const dividido = dentro && amplia && !!segunda && ES_MODULO.has(nombre) && segunda !== nombre;
+
+  // Barra de desplazamiento de la página: sin espacio reservado en el ingreso
+  // (fondo oscuro) y sin desplazamiento general en pantalla dividida (cada panel tiene el suyo).
+  useEffect(() => {
+    const raiz = document.documentElement.classList;
+    raiz.toggle("sin-margen", nombre === "login");
+    raiz.toggle("dividido", dividido);
+  }, [nombre, dividido]);
 
   useEffect(() => {
     document.title = RUTAS[nombre].titulo;

@@ -13,10 +13,13 @@ import { crearInforme, nombreInforme } from "./informe-seguimiento.js";
 import { watch, saveList } from "../data.js";
 import {
   uid, todayLocal, enFondo, css, fechaHoyTexto, nombresDeListado, conteoTexto,
-  ModuleHeader, Cargando, construirGrafico, MiniChart
+  ModuleHeader, Cargando, construirGrafico, MiniChart, ajustarMenu
 } from "../ui.js";
 import { PanelCtx } from "../panel.js";
 import { confirmar, notificar, lugar } from "../dialogo.js";
+// Interconexión: recibe el bajo rendimiento académico que envía la Planilla de Notas.
+import { recibirEn, buscarEstudiante } from "../enlaces.js";
+import { formulario } from "../enlaces-ui.js";
 import {
   K_PERIODOS, COLORES_PERIODO, fechaCorta, estadoPeriodo, sumarDias, diasEntre, rangoCorto, avancePeriodo,
   ESTADO_P, regEnPeriodo, plural, I, SelectorColor
@@ -63,7 +66,7 @@ css("v-seguimiento", `
     box-shadow:8px 0 30px oklch(20% 0.03 25 / 0.18);overflow-y:auto;box-sizing:border-box;padding:16px 12px 30px;}
   .sg-velo{position:absolute;inset:0;z-index:55;background:oklch(20% 0.03 25 / 0.3);}
   @container (min-width:820px){
-    .sg-barra{position:sticky;top:0;height:100vh;box-shadow:none;width:270px;flex:none;}
+    .sg-barra{position:sticky;top:0;height:var(--alto-vista,100vh);box-shadow:none;width:270px;flex:none;}
     .sg-velo{display:none;}
   }
   .sg-item{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:9px;cursor:pointer;color:${TINTA};position:relative;}
@@ -102,13 +105,25 @@ css("v-seguimiento", `
   @media (prefers-reduced-motion:reduce){.sg-tarjeta{transition:none;}}
 `);
 
+/** Texto del campo «Seguimiento» para una situación de bajo rendimiento (llega de la Planilla de Notas). */
+function detalleRendimiento(d, e) {
+  const coma = (n) => String(n).replace(".", ",");
+  const conNota = (xs) => (xs || []).map(x => x.nombre + " (" + coma(x.nota) + ")").join(", ");
+  return [
+    "Reporte de la Planilla de Notas" + (d.planilla ? " «" + d.planilla + "»" : "") + ": nota final " +
+      (e.final == null ? "sin calcular" : coma(e.final)) + (d.aprobar != null ? " (se aprueba con " + coma(d.aprobar) + ")" : "") + ".",
+    e.noPresentadas && e.noPresentadas.length ? "No presentadas: " + e.noPresentadas.join(", ") + "." : "",
+    e.rehacer && e.rehacer.length ? "Para volver a hacer: " + conNota(e.rehacer) + "." : "",
+    e.mejorar && e.mejorar.length ? "Para mejorar: " + conNota(e.mejorar) + "." : ""
+  ].filter(Boolean).join("\n");
+}
 function blankSituacionForm() { return { problematicaId: "", reparacion: "", seguimiento: "", estado: "En proceso" }; }
 
 const valorEstado = (estado) => estado === "Arreglado" ? 1 : estado === "No solucionado" ? -1 : 0;
 const colorEstado = (estado) => estado === "Arreglado" ? SEM.verde.color : estado === "No solucionado" ? SEM.rojo.color : SEM.amarillo.color;
 
 /** Rojo: 3 o más sin solucionar · Amarillo: alguna sin solucionar o en proceso · Verde: todo arreglado o sin situaciones. */
-function semaforo(sits) {
+export function semaforo(sits) {   // también lo usa el Inicio (tarjeta «Seguimiento en rojo»)
   const noSol = sits.filter(s => s.estado === "No solucionado").length;
   if (noSol >= MIN_INFORME) return "rojo";
   if (noSol > 0 || sits.some(s => s.estado === "En proceso")) return "amarillo";
@@ -205,8 +220,77 @@ export default class Seguimiento extends Component {
       cursos: d[K.cursos], estudiantes: d[K.estudiantes],
       situaciones: d[K.situaciones], problematicas: d[K.problematicas], periodos: d[K.periodos]
     }), semillas);
+    this.dejarRecibir = recibirEn("seguimiento", "rendimiento", (d) => this.recibirRendimiento(d));
   }
-  componentWillUnmount() { this.dejar && this.dejar(); }
+  componentWillUnmount() { this.dejar && this.dejar(); this.dejarRecibir && this.dejarRecibir(); }
+
+  /* ----- interconexión: bajo rendimiento académico (desde la Planilla de Notas) ----- */
+  // Cada estudiante recibe una situación con la problemática «Bajo rendimiento
+  // académico» (se crea si no existe) y en «Seguimiento» el detalle de sus notas.
+  async recibirRendimiento(d) {
+    const s = this.state;
+    if (!s.loaded) throw new Error("Seguimiento aún está cargando. Intenta de nuevo.");
+    const lista = (d.estudiantes || []).filter(e => e && String(e.estudiante || "").trim());
+    const estan = lista.filter(e => buscarEstudiante(s.estudiantes, e.estudiante));
+    const faltan = lista.filter(e => !buscarEstudiante(s.estudiantes, e.estudiante));
+    // Curso sugerido para los que faltan: donde están la mayoría de sus compañeros.
+    const votos = new Map();
+    estan.forEach(e => { const c = buscarEstudiante(s.estudiantes, e.estudiante).cursoId; votos.set(c, (votos.get(c) || 0) + 1); });
+    const sugerido = [...votos.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || (s.cursos[0] && s.cursos[0].id) || "__nuevo__";
+    const nombreNuevo = (d.planilla || "Planilla de Notas").trim();
+    const v = await formulario({
+      titulo: "Recibir bajo rendimiento académico", icono: "📉", color: ACENTO_BG,
+      mensaje: plural(lista.length, "estudiante") + (d.planilla ? " de la planilla «" + d.planilla + "»" : "") + ": " +
+        estan.length + " ya están en Seguimiento" + (faltan.length ? ", " + faltan.length + " no." : "."),
+      campos: [
+        { id: "problematica", label: "Problemática", valor: "Bajo rendimiento académico" },
+        { id: "estado", label: "Estado", tipo: "select", valor: "En proceso", opciones: [
+          { valor: "En proceso", label: "En proceso" }, { valor: "No solucionado", label: "No solucionado" }
+        ] },
+        { id: "reparacion", label: "Reparación (opcional)", tipo: "area", filas: 2, valor: "", placeholder: "Ej: plan de mejoramiento, entregar las actividades pendientes" },
+        { id: "curso", label: "Curso para los que no están (" + faltan.length + ")", tipo: "select", valor: sugerido, visible: () => faltan.length > 0,
+          opciones: [...s.cursos.map(c => ({ valor: c.id, label: c.nombre })), { valor: "__nuevo__", label: "+ Crear el curso «" + nombreNuevo + "»" }, { valor: "__omitir__", label: "No agregarlos" }],
+          ayuda: faltan.slice(0, 6).map(e => e.estudiante).join(", ") + (faltan.length > 6 ? "…" : "") }
+      ],
+      validar: (x) => x.problematica.trim() ? "" : "Escribe la problemática.",
+      aceptar: "Registrar"
+    });
+    if (!v) return false;
+
+    const st = this.state;   // pudo cambiar mientras se respondía
+    let { cursos, estudiantes, problematicas } = st;
+    const clave = (t) => t.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    let prob = problematicas.find(p => clave(p.nombre) === clave(v.problematica));
+    if (!prob) { prob = { id: uid(), nombre: v.problematica.trim() }; problematicas = [...problematicas, prob]; }
+    let cursoId = v.curso;
+    const hayFaltan = lista.some(e => !buscarEstudiante(estudiantes, e.estudiante));
+    if (hayFaltan && cursoId === "__nuevo__") {
+      const existe = cursos.find(c => clave(c.nombre) === clave(nombreNuevo));
+      if (existe) cursoId = existe.id;
+      else { cursoId = uid(); cursos = [...cursos, { id: cursoId, nombre: nombreNuevo, descripcion: "Desde la Planilla de Notas", color: COLORS[cursos.length % 6] }]; }
+    }
+    const fecha = Date.now();
+    const nuevas = [];
+    let agregados = 0, omitidos = 0;
+    lista.forEach(e => {
+      let est = buscarEstudiante(estudiantes, e.estudiante);
+      if (!est) {
+        if (!cursos.some(c => c.id === cursoId)) { omitidos++; return; }   // «No agregarlos»
+        est = { id: uid(), nombre: e.estudiante.trim(), cursoId };
+        estudiantes = [...estudiantes, est];
+        agregados++;
+      }
+      nuevas.push({ id: uid(), estudianteId: est.id, fecha, problematicaId: prob.id, reparacion: v.reparacion.trim(), seguimiento: detalleRendimiento(d, e), estado: v.estado });
+    });
+    const situaciones = [...st.situaciones, ...nuevas];
+    this.setState({ cursos, estudiantes, problematicas, situaciones });
+    if (cursos !== st.cursos) saveList(K.cursos, cursos);
+    if (estudiantes !== st.estudiantes) saveList(K.estudiantes, estudiantes);
+    if (problematicas !== st.problematicas) saveList(K.problematicas, problematicas);
+    saveList(K.situaciones, situaciones);
+    return plural(nuevas.length, "situación registrada", "situaciones registradas") +
+      (agregados ? " · " + plural(agregados, "estudiante nuevo", "estudiantes nuevos") : "") + (omitidos ? " · " + omitidos + " sin agregar" : "");
+  }
 
   /* ----- navegación ----- */
   elegir(view) {
@@ -537,7 +621,7 @@ export default class Seguimiento extends Component {
     const ctx = { hoy, periodo, estPer, editable, sitsDeEst, semDe, cursoPorId, estudiantesVista, probPorId };
 
     return html`
-<div class="sg-raiz" style="min-height:100vh;background:${FONDO};display:flex;flex-direction:column;">
+<div class="sg-raiz" style="min-height:var(--alto-vista,100vh);background:${FONDO};display:flex;flex-direction:column;">
 
   ${v("encabezado") && html`
   <${ModuleHeader} tema=${TEMA} titulo="Seguimiento de Estudiantes" compacto>
@@ -652,7 +736,7 @@ export default class Seguimiento extends Component {
           style="display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:8px;border:none;background:${ACENTO_BG};--hbg:oklch(45% 0.19 25);color:oklch(97% 0.02 25);font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit;">+ Agregar ${I.flecha}</button>
         ${abierto && html`
           <div style="position:fixed;inset:0;z-index:90;" onClick=${() => this.setState({ menu: null })}></div>
-          <div class="sg-menu" role="menu" style="min-width:270px;right:0;top:calc(100% + 8px);">
+          <div class="sg-menu" role="menu" style="min-width:270px;right:0;top:calc(100% + 8px);" ref=${ajustarMenu}>
             ${op(I.curso, "Crear curso", "Nombre, color y listado de estudiantes", () => this.abrirCursoModal())}
             ${op(I.importar, "Importar curso", "Desde la Planilla de Notas", (e) => this.importarPlanilla(lugar(e)),
               html`<span style="font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 6px;border-radius:5px;background:oklch(94% 0.05 80);color:${SEM.amarillo.text};">Pronto</span>`)}
@@ -668,7 +752,7 @@ export default class Seguimiento extends Component {
     const s = this.state;
     const menuDe = (clave, items) => s.menu === clave && html`
       <div style="position:fixed;inset:0;z-index:90;" onClick=${(e) => { e.stopPropagation(); this.setState({ menu: null }); }}></div>
-      <div class="sg-menu" onClick=${(e) => e.stopPropagation()}>${items}</div>`;
+      <div class="sg-menu" onClick=${(e) => e.stopPropagation()} ref=${ajustarMenu}>${items}</div>`;
     const puntos = (clave) => html`
       <button class="sg-puntos" aria-label="Opciones" title="Opciones" onClick=${(e) => { e.stopPropagation(); this.setState(st => ({ menu: st.menu === clave ? null : clave })); }}>${I.puntos}</button>`;
     // Alertas (rojo y reincidente) del bimestre, por curso.
@@ -797,7 +881,7 @@ export default class Seguimiento extends Component {
         </button>
         ${abierto && html`
           <div style="position:fixed;inset:0;z-index:90;" onClick=${() => this.setState({ menu: null })}></div>
-          <div class="sg-menu" role="menu" style="min-width:260px;max-height:70vh;overflow-y:auto;">
+          <div class="sg-menu" role="menu" style="min-width:260px;max-height:70vh;overflow-y:auto;" ref=${ajustarMenu}>
             ${grupos.map(([t, ps]) => html`
               <div style="font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:${TINTA3};padding:8px 10px 3px;">${t}</div>
               ${ps.map(item)}`)}
@@ -1197,7 +1281,7 @@ export default class Seguimiento extends Component {
                 </div>
                 ${prob && html`<div style="font-size:12.5px;font-weight:600;color:oklch(30% 0.03 20);margin-top:5px;">${prob.nombre}</div>`}
                 ${sit.reparacion && html`<div style="font-size:13px;color:oklch(35% 0.02 20);margin-top:4px;"><strong>Reparación:</strong> ${sit.reparacion}</div>`}
-                ${sit.seguimiento && html`<div style="font-size:13px;color:oklch(35% 0.02 20);margin-top:4px;"><strong>Seguimiento:</strong> ${sit.seguimiento}</div>`}
+                ${sit.seguimiento && html`<div style="font-size:13px;color:oklch(35% 0.02 20);margin-top:4px;white-space:pre-line;"><strong>Seguimiento:</strong> ${sit.seguimiento}</div>`}
               </div>`;
             })}
           </div>

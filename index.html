@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="cargando">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<link rel="modulepreload" href="app/main.js?v=20261208">
+<link rel="modulepreload" href="app/main.js?v=20261217">
 <link rel="modulepreload" href="app/lib.js">
 <link rel="modulepreload" href="vendor/preact.module.js">
 <link rel="modulepreload" href="vendor/hooks.module.js">
@@ -22,7 +22,7 @@
 <link rel="modulepreload" href="app/session.js">
 <link rel="modulepreload" href="app/data.js">
 <link rel="modulepreload" href="app/firebase.js">
-<link rel="modulepreload" href="app/rutas.js?v=20261208">
+<link rel="modulepreload" href="app/rutas.js?v=20261217">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
@@ -32,6 +32,24 @@
 
 <style>
   html,body{margin:0;min-height:100%;}
+  /* Alto de una pantalla de la app: la ventana menos la barra fija Res Cogitans
+     (44 px). Así una página corta no genera barra de desplazamiento. dvh = alto
+     visible real en el celular (sin contar la barra del navegador). */
+  :root{--alto-vista:calc(100vh - 44px - env(safe-area-inset-bottom, 0px));}
+  @supports (height:100dvh){ :root{--alto-vista:calc(100dvh - 44px - env(safe-area-inset-bottom, 0px));} }
+  /* La barra de desplazamiento: delgada, del color de la app, y con su espacio
+     reservado para que la página no salte al abrir o cerrar ventanas. */
+  html{scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:oklch(78% 0.025 60) transparent;}
+  ::-webkit-scrollbar{width:9px;height:9px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:oklch(80% 0.025 60);border-radius:9px;border:2px solid transparent;background-clip:padding-box;}
+  ::-webkit-scrollbar-thumb:hover{background:oklch(68% 0.04 55);background-clip:padding-box;}
+  /* Mientras se ve la bienvenida no hay nada que desplazar. En el ingreso (fondo
+     oscuro) y en pantalla dividida (cada panel tiene su propio desplazamiento)
+     no se reserva el espacio. */
+  html.cargando,html.cargando body{overflow:hidden;}
+  html.cargando,html.sin-margen{scrollbar-gutter:auto;}
+  html.dividido,html.dividido body{overflow:hidden;}
   body{font-family:'Manrope',sans-serif;background:oklch(96% 0.012 75);}
   a{color:inherit;text-decoration:none;}
   input,select,textarea{font-family:'Manrope',sans-serif;}
@@ -79,6 +97,6 @@
   <!-- Res Cogitans: librería del logo animado. NO es la pantalla de carga (sin data-auto):
        solo dibuja la marca dentro de "El proyecto" y de la ventana de Términos. -->
   <script src="rc-loader.js?v=1" defer></script>
-  <script type="module" src="app/main.js?v=20261208"></script>
+  <script type="module" src="app/main.js?v=20261217"></script>
 </body>
 </html>

@@ -11,10 +11,11 @@ import { html, Component } from "../lib.js";
 import { watch, saveList } from "../data.js";
 import {
   uid, localDateStr, todayLocal, enFondo, css, nombresDeListado, conteoTexto,
-  ModuleHeader, Cargando, construirGrafico, MiniChart
+  ModuleHeader, Cargando, construirGrafico, MiniChart, ajustarMenu
 } from "../ui.js";
 import { PanelCtx } from "../panel.js";
 import { confirmar, notificar, lugar } from "../dialogo.js";
+import { enviarA } from "../enlaces-ui.js";
 import {
   K_PERIODOS, COLORES_PERIODO, fechaCorta, estadoPeriodo, sumarDias, diasEntre, rangoCorto, avancePeriodo,
   ESTADO_P, regEnPeriodo, plural, I, SelectorColor
@@ -52,7 +53,7 @@ css("v-participacion", `
     box-shadow:8px 0 30px oklch(20% 0.03 240 / 0.18);overflow-y:auto;box-sizing:border-box;padding:16px 12px 30px;}
   .pc-velo{position:absolute;inset:0;z-index:55;background:oklch(20% 0.03 240 / 0.3);}
   @container (min-width:820px){
-    .pc-barra{position:sticky;top:0;height:100vh;box-shadow:none;width:270px;flex:none;}
+    .pc-barra{position:sticky;top:0;height:var(--alto-vista,100vh);box-shadow:none;width:270px;flex:none;}
     .pc-velo{display:none;}
   }
   .pc-item{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:9px;cursor:pointer;color:${TINTA};position:relative;}
@@ -387,6 +388,29 @@ export default class Participacion extends Component {
     this.nuevaRonda(periodo, ancla);
   }
 
+  /**
+   * Interconexión: envía a la Planilla de Notas los puntos del bimestre que se
+   * ve. `ests` = la lista completa o un solo estudiante. `maximo` (lo más alto de
+   * su curso en el bimestre) permite a la Planilla convertir puntos en nota
+   * igual para todos, aunque se envíe uno solo.
+   */
+  enviarAPlanilla(ests, ctx, ancla) {
+    if (!ests.length) { notificar("No hay estudiantes en esta lista", ancla, "error"); return; }
+    const cursos = new Set(ests.map(e => e.cursoId));
+    const companeros = this.state.estudiantes.filter(e => cursos.has(e.cursoId));
+    const maximo = Math.max(0, ...companeros.map(e => ctx.ptsDe(e.id)));
+    const nombresCurso = [...cursos].map(id => ctx.cursoPorId.get(id)).filter(Boolean).map(c => c.nombre);
+    enviarA({
+      de: "participacion", para: "notas", tipo: "participacion", ancla,
+      datos: {
+        curso: nombresCurso.length === 1 ? nombresCurso[0] : nombresCurso.length ? "Varios cursos" : "",
+        periodo: ctx.periodo ? ctx.periodo.nombre : "Todas las fechas",
+        maximo,
+        registros: ests.map(e => ({ estudiante: e.nombre, puntos: ctx.ptsDe(e.id), dias: ctx.st(e.id).dias }))
+      }
+    });
+  }
+
   ordenarPor(col) {
     this.setState(s => ({ orden: { col, dir: s.orden.col === col ? -s.orden.dir : (col === "nombre" ? 1 : -1) } }));
   }
@@ -433,7 +457,7 @@ export default class Participacion extends Component {
     const ctx = { hoy, periodo, estPer, editable, st, ptsDe, cursoPorId, estudiantesVista, diasCurso };
 
     return html`
-<div class="pc-raiz" style="min-height:100vh;background:${FONDO};display:flex;flex-direction:column;">
+<div class="pc-raiz" style="min-height:var(--alto-vista,100vh);background:${FONDO};display:flex;flex-direction:column;">
 
   ${v("encabezado") && html`
   <${ModuleHeader} tema=${TEMA} titulo="Participación de Clase" compacto>
@@ -473,6 +497,11 @@ export default class Participacion extends Component {
             </div>
             ${cursoVista && html`<button onClick=${() => this.abrirCursoModal(cursoVista)} title="Editar curso" aria-label="Editar curso" class="pc-puntos">${I.lapiz}</button>`}
           </div>
+          ${estudiantesVista.length > 0 && html`
+            <button onClick=${(e) => this.enviarAPlanilla(estudiantesVista, ctx, lugar(e))} title=${"Enviar los puntos de " + (cursoVista ? cursoVista.nombre : "todos los cursos") + (periodo ? " en " + periodo.nombre : "") + " a la Planilla de Notas"}
+              style="display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:9px;border:1.5px solid ${BORDE};background:${PAPEL};color:${ACENTO};font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;">
+              <span aria-hidden="true">📒</span>Enviar a Planilla
+            </button>`}
           ${this.renderSelectorPeriodo(periodo, hoy)}
         </div>
 
@@ -546,7 +575,7 @@ export default class Participacion extends Component {
           style="display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:8px;border:none;background:${ACENTO_BG};--hbg:oklch(68% 0.16 235);color:oklch(15% 0.03 240);font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit;">+ Agregar ${I.flecha}</button>
         ${abierto && html`
           <div style="position:fixed;inset:0;z-index:90;" onClick=${() => this.setState({ menu: null })}></div>
-          <div class="pc-menu" role="menu" style="min-width:270px;right:0;top:calc(100% + 8px);">
+          <div class="pc-menu" role="menu" style="min-width:270px;right:0;top:calc(100% + 8px);" ref=${ajustarMenu}>
             ${op(I.curso, "Crear curso", "Nombre, color y listado de estudiantes", () => this.abrirCursoModal())}
             ${op(I.importar, "Importar curso", "Desde la Planilla de Notas", (e) => this.importarPlanilla(lugar(e)),
               html`<span style="font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 6px;border-radius:5px;background:oklch(94% 0.05 80);color:${AMBAR};">Pronto</span>`)}
@@ -560,7 +589,7 @@ export default class Participacion extends Component {
     const s = this.state;
     const menuDe = (clave, items) => s.menu === clave && html`
       <div style="position:fixed;inset:0;z-index:90;" onClick=${(e) => { e.stopPropagation(); this.setState({ menu: null }); }}></div>
-      <div class="pc-menu" onClick=${(e) => e.stopPropagation()}>${items}</div>`;
+      <div class="pc-menu" onClick=${(e) => e.stopPropagation()} ref=${ajustarMenu}>${items}</div>`;
     const puntos = (clave) => html`
       <button class="pc-puntos" aria-label="Opciones" title="Opciones" onClick=${(e) => { e.stopPropagation(); this.setState(st => ({ menu: st.menu === clave ? null : clave })); }}>${I.puntos}</button>`;
     const cuenta = (n) => html`<span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:${TINTA3};">${n}</span>`;
@@ -681,7 +710,7 @@ export default class Participacion extends Component {
         </button>
         ${abierto && html`
           <div style="position:fixed;inset:0;z-index:90;" onClick=${() => this.setState({ menu: null })}></div>
-          <div class="pc-menu" role="menu" style="min-width:260px;max-height:70vh;overflow-y:auto;">
+          <div class="pc-menu" role="menu" style="min-width:260px;max-height:70vh;overflow-y:auto;" ref=${ajustarMenu}>
             ${grupos.map(([t, ps]) => html`
               <div style="font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:${TINTA3};padding:8px 10px 3px;">${t}</div>
               ${ps.map(item)}`)}
@@ -974,7 +1003,8 @@ export default class Participacion extends Component {
   }
 
   /* ----- detalle del estudiante ----- */
-  renderSlide(est, curso, { periodo, editable, hoy }) {
+  renderSlide(est, curso, ctx) {
+    const { periodo, editable, hoy } = ctx;
     const s = this.state, sf = s.slideForm;
     const todos = s.registros.filter(r => r.estudianteId === est.id);
     const regs = todos.filter(r => regEnPeriodo(r, periodo));
@@ -1003,6 +1033,7 @@ export default class Participacion extends Component {
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px;flex-wrap:wrap;">
             <div style="font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:600;color:oklch(38% 0.14 235);">${pts} pts</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button onClick=${(e) => this.enviarAPlanilla([est], ctx, lugar(e))} title="Enviar sus puntos a la Planilla de Notas" class="h-b h-c h-bg" style="${BTN_SEC}color:${ACENTO};--hb:${ACENTO};--hc:${ACENTO};--hbg:oklch(95% 0.02 230);">📒 Enviar a Planilla</button>
               <button onClick=${(e) => this.reiniciarPuntos(est.id, periodo, lugar(e))} class="h-b h-c h-bg" style="${BTN_SEC}--hb:oklch(45% 0.1 70);--hc:oklch(45% 0.1 70);--hbg:oklch(94% 0.04 70);">${periodo ? "Reiniciar puntos del bimestre" : "Reiniciar puntos"}</button>
               <button onClick=${(e) => this.eliminarEstudiante(est.id, lugar(e))} class="h-b h-c h-bg" style="${BTN_SEC}--hb:oklch(45% 0.18 25);--hc:oklch(45% 0.18 25);--hbg:oklch(94% 0.03 25);">Eliminar estudiante</button>
             </div>

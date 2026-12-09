@@ -38,9 +38,9 @@ export default function Mando() {
 
   const BTN = "border:1.5px solid " + BORDE + ";background:" + PAPEL + ";color:" + TINTA + ";border-radius:12px;font-family:inherit;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;";
 
-  if (p === undefined) return html`<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:${FONDO};color:${TINTA2};font-family:'Fraunces',serif;font-style:italic;">Conectando con la proyección…</div>`;
+  if (p === undefined) return html`<div style="min-height:var(--alto-vista,100vh);display:flex;align-items:center;justify-content:center;background:${FONDO};color:${TINTA2};font-family:'Fraunces',serif;font-style:italic;">Conectando con la proyección…</div>`;
   if (p === null) return html`
-    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:${FONDO};padding:20px;text-align:center;">
+    <div style="min-height:var(--alto-vista,100vh);display:flex;align-items:center;justify-content:center;background:${FONDO};padding:20px;text-align:center;">
       <div>
         <div style="font-family:'Fraunces',serif;font-size:22px;font-weight:600;color:${TINTA};margin-bottom:8px;">La proyección terminó</div>
         <div style="font-size:14px;color:${TINTA2};margin-bottom:18px;">El enlace se borró. Para proyectar de nuevo, abre la clase y pulsa "Proyectar".</div>
@@ -48,7 +48,7 @@ export default function Mando() {
       </div>
     </div>`;
   if (auth.currentUser && p.dueno !== auth.currentUser.uid) return html`
-    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:${FONDO};padding:20px;text-align:center;color:${TINTA2};">
+    <div style="min-height:var(--alto-vista,100vh);display:flex;align-items:center;justify-content:center;background:${FONDO};padding:20px;text-align:center;color:${TINTA2};">
       Este mando pertenece a otra cuenta. Inicia sesión con la cuenta del docente que proyecta.
     </div>`;
 
@@ -104,7 +104,7 @@ export default function Mando() {
   };
 
   return html`
-  <div style="min-height:100vh;background:${FONDO};color:${TINTA};padding-bottom:30px;">
+  <div style="min-height:var(--alto-vista,100vh);background:${FONDO};color:${TINTA};padding-bottom:30px;">
     <div style="background:oklch(24% 0.025 50);color:oklch(96% 0.01 70);padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:10;">
       <div style="flex:1;min-width:0;">
         <div style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:oklch(72% 0.06 50);">Mando · en proyección</div>

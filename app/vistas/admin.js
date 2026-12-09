@@ -16,7 +16,7 @@ css("v-admin", `
     --ok:oklch(45% 0.1 145); --okbg:oklch(93% 0.05 145);
     --warn:oklch(45% 0.12 70); --warnbg:oklch(94% 0.06 78);
     --danger:oklch(50% 0.18 25);
-    background:var(--bg);color:var(--ink);min-height:100vh;
+    background:var(--bg);color:var(--ink);min-height:var(--alto-vista,100vh);
   }
   .adm *{box-sizing:border-box}
   .adm header{background:oklch(24% 0.025 50);padding:14px clamp(16px,4vw,40px);display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
