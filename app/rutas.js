@@ -41,7 +41,7 @@ export const MODULOS = [
     emoji: "📒", tag: "Evaluación",
     band: "linear-gradient(135deg, oklch(70% 0.09 150), oklch(58% 0.1 162))",
     tagColor: "oklch(42% 0.1 160)",
-    cargar: () => import("./vistas/notas.js")
+    cargar: () => import("./vistas/notas.js?v=20261208")   // ?v= : subir al cambiar la planilla (caché de GitHub Pages)
   }
 ];
 

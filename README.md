@@ -142,6 +142,15 @@ aprobar* (por rejilla y, si se quiere, por columna; vacíos = valen igual) y se
 calcula con las notas que ya existen. Se colorea en rojo (menos de la nota para
 aprobar), amarillo (aprobado) o verde (desde la nota alta).
 
+**Códigos de notas** (se escriben en la celda, antes o después de la nota; menú
+⋮ → *Códigos de notas*): **SE** = pendiente, sin entrega, cuenta 0; **ET** =
+entrega tarde, menos 0,7 (`4,5 ET` → 3,8); **BC** = baja calidad, la mitad
+(`4 BC` → 2). Se pueden juntar (`4 BC ET` → 1,3) y nunca bajan de 0. La nota
+final, los colores, el reporte a padres, las notas en línea, la impresión y el
+Excel usan la nota resultante; el reporte nombra el código. En el celular hay
+botones SE · ET · BC en la barra de la celda. Lógica en `leerNota()` de
+`app/vistas/notas-calculo.js`.
+
 Cada columna es una **actividad**: al tocar su nombre se edita el título corto,
 la fecha (si no se pone, toma el día de la primera nota) y una descripción de
 lo que se debe entregar, que solo aparece en el reporte a padres.
@@ -164,13 +173,20 @@ realizar** si nadie tiene nota aún. Los datos del acudiente (nombre,
 WhatsApp, correo) se guardan con el estudiante.
 
 **Notas en línea para estudiantes** (botón *Notas en línea*): un solo enlace y
-QR por planilla para todo el periodo (`notas.html#CODIGO`). El estudiante busca
-su nombre y ve solo sus notas, su nota final y sus pendientes (solo lectura;
-el celular lo recuerda). La copia pública vive en `notas_publicas/{codigo}` y
-se actualiza cada vez que la planilla se guarda; nunca incluye los datos del
+QR por planilla para todo el periodo (`notas.html#CODIGO`). El estudiante
+**escribe** su nombre y apellido (sin lista ni sugerencias: hay que saber el
+nombre) y ve solo sus notas, su nota final y sus pendientes (solo lectura; el
+celular lo recuerda). La copia pública se reparte para que no se pueda ver la
+lista del curso: `notas_publicas/{codigo}` (actividades, sin nombres),
+`…/estudiantes/{id secreto}` (notas de cada uno) y `…/claves/{huella del
+nombre}` (lleva del nombre escrito al estudiante). Nadie puede listar esos
+documentos y solo el docente dueño los escribe: los estudiantes no pueden
+cambiar notas. Se actualiza cada vez que la planilla se guarda (solo se
+reescriben los estudiantes que cambiaron) y nunca incluye los datos del
 acudiente. Se puede proyectar el QR en el tablero y, si el docente lo permite,
-la planilla completa (`notas.html#CODIGO/todos`). El reporte a padres incluye
-el enlace directo al estudiante (`notas.html#CODIGO/<idFila>`): en WhatsApp y
+la planilla completa (`notas.html#CODIGO/todos`; entonces sí se ven todos los
+nombres). El reporte a padres incluye
+el enlace directo al estudiante (`notas.html#CODIGO/<id secreto>`): en WhatsApp y
 correo como link, y en el PDF con link y QR. Requiere publicar las reglas
 actualizadas de `firestore.rules` (bloque `notas_publicas`). Archivos:
 `notas.html`, `app/notas-publicas.js`, `app/vistas/notas-publicas-datos.js`,
@@ -200,6 +216,51 @@ quitar ni esconder esas dos opciones.
 
 Datos: `notas_planillas` (estructura de cada planilla) y `notas_filas_<id>`
 (filas y notas, una clave por planilla).
+
+### Asistencia (subplanilla de cada planilla)
+
+Arriba de la planilla hay dos pestañas: **Notas | Asistencia** (abre en Notas).
+La asistencia no añade columnas a la tabla de notas.
+
+- **Asistencia del curso:** varias planillas del mismo curso (p. ej. tres
+  materias de 8°A) pueden **compartir una sola asistencia** («Compartir con otras
+  planillas del curso»): se toma en cualquiera y todas ven las mismas faltas. Los
+  estudiantes se reconocen por su **nombre completo** normalizado (sin tildes,
+  sin importar el orden de las palabras). Al unir se juntan las tomas; quien sale
+  se queda con una copia. El croquis y los números siguen siendo de cada planilla.
+- **Número fijo** por estudiante (`num`): se asigna una sola vez en orden
+  alfabético por apellido al abrir Asistencia o los carnets; un estudiante nuevo
+  recibe el siguiente al más alto entregado (`ultimoNum`). No se reutiliza ni se reasigna.
+- **Tomar asistencia** (fecha y hora actuales, editables), con tres formas que se
+  recuerdan: **croquis** (tocar a quien falta), **por número** («3 7 15» + Enter)
+  y **QR** del carnet (todos empiezan sin marcar; al guardar, los no escaneados
+  quedan ausentes tras confirmarlo). El lector usa `BarcodeDetector` o, si no
+  existe (iPhone/Safari, Firefox), la copia local `app/lib/jsQR.min.js`
+  (Apache 2.0), cargada solo cuando hace falta. La cámara se apaga al cerrar, al
+  cambiar de pestaña o al esconder la página.
+- **Morado:** desde `FALTAS_ALERTA = 4` faltas (constante en
+  `app/vistas/notas-asistencia.js`): fila morada en Asistencia, borde morado en
+  el croquis, indicador «4 F» junto al nombre en Notas (sin tocar los colores de
+  las notas), y también en la impresión y en el Excel.
+- **Croquis del salón** (`croquis` en la planilla): filas × columnas, mesa arriba
+  o abajo, llenado automático (alfabético o por número), arrastrar (computador) o
+  tocar y tocar (celular), pasillos y bandeja «Sin puesto».
+- **Imprimir** asistencia o croquis (Ctrl+P en la pestaña Asistencia imprime la
+  asistencia). El **Excel** de la planilla lleva la hoja «Asistencia» cuando hay tomas.
+- **Carnets QR** (menú ⋮): PDF en hoja carta, 10 por hoja con guías de corte. El
+  QR lleva `ADQR1:` + el nombre normalizado (nunca ids ni el enlace público).
+
+Datos: `notas_asist_<grupo>` → `[{ id, fecha, hora, faltas:[clave], lista:[clave] }]`
+(`grupo` = `planilla.asistencia` si está compartida, si no el id de la planilla;
+quien no está en `lista` no cuenta en esa toma y se ve «—»). Se guarda con el
+mismo lote de las notas (cada 3 minutos, al salir o con «Guardar ahora»).
+Archivos: `notas-asistencia.js`, `notas-toma.js`, `notas-croquis.js`,
+`notas-carnets.js`, `selector-estudiante.js` (número, QR y cámara; reutilizable)
+y `notas-estilo.js`, en `app/vistas/`.
+
+**Versiones (caché de GitHub Pages):** al cambiar la planilla, sube el `?v=` en
+`index.html` (main.js y rutas.js), `app/main.js` (rutas.js), `app/rutas.js`
+(notas.js) y en los `import` de `excel.js` / `pdf.js` que hayan cambiado.
 
 ## Notas
 

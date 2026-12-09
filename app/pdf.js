@@ -9,6 +9,8 @@
 //   pdf.descargar("informe.pdf");
 
 export const A4 = { ancho: 595.28, alto: 841.89 };
+/** Hoja carta (8,5 × 11 pulgadas): new DocPDF({ tam: CARTA }). */
+export const CARTA = { ancho: 612, alto: 792 };
 
 // Anchos de Helvetica (AFM estándar) para los caracteres 32–126, en milésimas.
 const ANCHOS = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
@@ -52,7 +54,7 @@ const num = (n) => (Math.round(n * 100) / 100).toString();
 const rgb = (c) => c.map(num).join(" ");
 
 export class DocPDF {
-  constructor() { this.paginas = []; this.nuevaPagina(); }
+  constructor({ tam = A4 } = {}) { this.tam = tam; this.paginas = []; this.nuevaPagina(); }
 
   nuevaPagina() { this.ops = []; this.paginas.push(this.ops); return this; }
   get numPaginas() { return this.paginas.length; }
@@ -61,7 +63,7 @@ export class DocPDF {
     let xx = x;
     if (alinear !== "izq") { const w = medir(t, size, bold); xx = alinear === "centro" ? x - w / 2 : x - w; }
     this.ops.push("BT /" + (bold ? "F2" : "F1") + " " + num(size) + " Tf " + rgb(color) + " rg " +
-      num(xx) + " " + num(A4.alto - y) + " Td (" + codificar(t) + ") Tj ET");
+      num(xx) + " " + num(this.tam.alto - y) + " Td (" + codificar(t) + ") Tj ET");
     return this;
   }
 
@@ -87,13 +89,15 @@ export class DocPDF {
     return y;
   }
 
-  linea(x1, y1, x2, y2, { color = [0.6, 0.6, 0.62], grosor = 0.8 } = {}) {
-    this.ops.push(rgb(color) + " RG " + num(grosor) + " w " + num(x1) + " " + num(A4.alto - y1) + " m " + num(x2) + " " + num(A4.alto - y2) + " l S");
+  /** `guion` = [trazo, espacio] en puntos para una línea punteada (p. ej. guías de corte). */
+  linea(x1, y1, x2, y2, { color = [0.6, 0.6, 0.62], grosor = 0.8, guion = null } = {}) {
+    const d = guion ? "[" + guion.map(num).join(" ") + "] 0 d " : "";
+    this.ops.push(d + rgb(color) + " RG " + num(grosor) + " w " + num(x1) + " " + num(this.tam.alto - y1) + " m " + num(x2) + " " + num(this.tam.alto - y2) + " l S" + (guion ? " [] 0 d" : ""));
     return this;
   }
 
   rect(x, y, w, h, { relleno = null, borde = null, grosor = 0.8 } = {}) {
-    const r = num(x) + " " + num(A4.alto - y - h) + " " + num(w) + " " + num(h) + " re ";
+    const r = num(x) + " " + num(this.tam.alto - y - h) + " " + num(w) + " " + num(h) + " re ";
     if (relleno && borde) this.ops.push(rgb(relleno) + " rg " + rgb(borde) + " RG " + num(grosor) + " w " + r + "B");
     else if (relleno) this.ops.push(rgb(relleno) + " rg " + r + "f");
     else this.ops.push(rgb(borde || [0.6, 0.6, 0.62]) + " RG " + num(grosor) + " w " + r + "S");
@@ -110,7 +114,7 @@ export class DocPDF {
     const kids = this.paginas.map(ops => {
       const cont = ops.join("\n");
       const c = add("<< /Length " + cont.length + " >>\nstream\n" + cont + "\nendstream");
-      return add("<< /Type /Page /Parent " + paginasId + " 0 R /MediaBox [0 0 " + num(A4.ancho) + " " + num(A4.alto) + "] " +
+      return add("<< /Type /Page /Parent " + paginasId + " 0 R /MediaBox [0 0 " + num(this.tam.ancho) + " " + num(this.tam.alto) + "] " +
         "/Resources << /Font << /F1 " + f1 + " 0 R /F2 " + f2 + " 0 R >> >> /Contents " + c + " 0 R >>");
     });
     objs[catalogo - 1] = "<< /Type /Catalog /Pages " + paginasId + " 0 R >>";

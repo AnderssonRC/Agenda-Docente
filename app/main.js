@@ -5,7 +5,7 @@
 import { html, render, useState, useEffect } from "./lib.js";
 import { getSession, onSession } from "./session.js";
 import { onDataError, watch } from "./data.js";
-import { RUTAS, MODULOS } from "./rutas.js";
+import { RUTAS, MODULOS } from "./rutas.js?v=20261208";
 import {
   PanelCtx, onDivision, abrirDivision, cerrarDivision, pantallaAmplia,
   leerOcultos, CLAVE_CONFIG

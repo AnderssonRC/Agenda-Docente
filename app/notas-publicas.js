@@ -1,12 +1,12 @@
 // notas-publicas.js — vista de notas para estudiantes (notas.html#CODIGO).
 // Solo lectura y sin cuenta. Un enlace por planilla para todo el periodo; se
 // actualiza en vivo cuando el docente guarda la planilla.
-//   notas.html#CODIGO           el estudiante busca su nombre (se recuerda en este celular)
-//   notas.html#CODIGO/<idFila>  abre directo las notas de un estudiante (enlace del reporte a padres)
+//   notas.html#CODIGO           el estudiante ESCRIBE su nombre (sin lista ni sugerencias; se recuerda en este celular)
+//   notas.html#CODIGO/<idEst>   abre directo las notas de un estudiante (enlace del reporte a padres)
 //   notas.html#CODIGO/todos     planilla completa para proyectar (si el docente lo permite)
 import { html, render, useState, useEffect } from "./lib.js";
-import { escucharNotas } from "./vistas/notas-publicas-datos.js";
-import { numero, notaFinal, notaRejilla, colorDe, fmt, fmtNum, sinTildes, tienePeso, unDecimal } from "./vistas/notas-calculo.js";
+import { escucharNotas, escucharEstudiante, buscarNombre, palabrasNombre } from "./vistas/notas-publicas-datos.js";
+import { leerNota, notaFinal, notaRejilla, colorDe, fmt, fmtNum, tienePeso, unDecimal } from "./vistas/notas-calculo.js";
 import { analizarEstudiante, esNP } from "./vistas/reporte-notas.js";
 import { fechaCorta } from "./vistas/cursos-comun.js";
 
@@ -43,36 +43,74 @@ function Mensaje({ titulo, texto }) {
 
 /** Valor de una celda como pastilla: número (rojo si no aprueba), NP o vacío. */
 function Valor({ v, aprobar }) {
-  const n = numero(v);
+  const { n, cods, detalle } = leerNota(v);
   const bajo = (n !== null && n < aprobar) || esNP(v);
   if (v === undefined || v === null || String(v).trim() === "") return html`<span style="color:${TINTA3};font-family:'IBM Plex Mono',monospace;">—</span>`;
-  return html`<span style="display:inline-block;min-width:40px;text-align:center;padding:3px 9px;border-radius:8px;font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:15px;
-    background:${bajo ? SEMAFORO.rojo.bg : "oklch(95% 0.02 160)"};color:${bajo ? SEMAFORO.rojo.tinta : TINTA};">${n !== null ? fmtNum(n) : String(v).trim().toUpperCase()}</span>`;
+  return html`<span style="display:inline-flex;flex-direction:column;align-items:flex-end;gap:2px;">
+    <span style="display:inline-block;min-width:40px;text-align:center;padding:3px 9px;border-radius:8px;font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:15px;
+      background:${bajo ? SEMAFORO.rojo.bg : "oklch(95% 0.02 160)"};color:${bajo ? SEMAFORO.rojo.tinta : TINTA};">${n !== null ? fmtNum(n) : String(v).trim().toUpperCase()}</span>
+    ${detalle && html`<span style="font-size:11px;font-weight:700;color:${TINTA3};">${cods.join(" ")} · ${detalle}</span>`}
+  </span>`;
 }
 
-function Buscar({ d, onElegir }) {
+/** El estudiante escribe su nombre completo; no se muestra ninguna lista ni sugerencia. */
+function Buscar({ onElegir }) {
   const [q, setQ] = useState("");
-  const palabras = sinTildes(q).split(/\s+/).filter(Boolean);
-  const res = q.trim().length >= 2 ? d.filas.filter(f => { const n = sinTildes(f.nombre); return palabras.every(p => n.includes(p)); }).slice(0, 10) : [];
+  const [estado, setEstado] = useState("");     // "" | "buscando" | "corto" | "no" | "error"
+  const [varios, setVarios] = useState(null);   // si dos estudiantes se llaman igual
+  const buscar = async (e) => {
+    e.preventDefault();
+    const pal = palabrasNombre(q);
+    if (pal.length < 2) { setEstado("corto"); return; }
+    setEstado("buscando"); setVarios(null);
+    try {
+      const ids = await buscarNombre(codigo, q);
+      if (!ids.length) { setEstado("no"); return; }
+      if (ids.length === 1) { onElegir(ids[0]); return; }
+      setEstado(""); setVarios(ids);
+    } catch (err) { console.error(err); setEstado("error"); }
+  };
+  const aviso = {
+    corto: "Escribe al menos un nombre y un apellido.",
+    no: "No encontramos ese nombre. Escríbelo como aparece en la lista de tu docente (nombre y apellido).",
+    error: "No se pudo buscar. Revisa tu conexión e inténtalo de nuevo."
+  }[estado];
   return html`
-    <div style="background:${PAPEL};border:1px solid ${BORDE};border-radius:16px;padding:20px;">
+    <form onSubmit=${buscar} style="background:${PAPEL};border:1px solid ${BORDE};border-radius:16px;padding:20px;">
       <div style="font-family:'Fraunces',serif;font-size:20px;font-weight:600;color:${TINTA};">¿Quién eres?</div>
-      <div style="font-size:13.5px;color:${TINTA2};margin-top:4px;">Escribe tu nombre o tu apellido para ver tus notas.</div>
-      <input type="search" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Ej. Pérez" autofocus autocomplete="off"
+      <div style="font-size:13.5px;color:${TINTA2};margin-top:4px;line-height:1.45;">Escribe tu nombre y tu apellido para ver tus notas. Por privacidad, aquí no aparece la lista del curso.</div>
+      <input type="text" value=${q} onInput=${(e) => { setQ(e.target.value); if (estado !== "buscando") setEstado(""); }} placeholder="Ej. Ana Pérez" autofocus
+        autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck=${false}
         style="width:100%;margin-top:14px;padding:14px 16px;border:1.5px solid ${BORDE};border-radius:12px;font-size:17px;font-family:inherit;background:#fff;color:${TINTA};outline-color:oklch(62% 0.12 160);"/>
-      <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">
-        ${res.map(f => html`
-          <button key=${f.id} onClick=${() => onElegir(f.id)} style="text-align:left;padding:13px 14px;border-radius:11px;border:1px solid ${BORDE};background:#fff;font-size:15px;font-weight:700;color:${TINTA};cursor:pointer;">${f.nombre}</button>`)}
-        ${q.trim().length >= 2 && !res.length && html`<div style="padding:10px 2px;font-size:14px;color:${TINTA3};">No encontramos ese nombre. Revisa cómo lo escribiste.</div>`}
-      </div>
-    </div>`;
+      <button type="submit" disabled=${estado === "buscando"} style="width:100%;margin-top:10px;padding:13px;border:none;border-radius:12px;background:${OSCURO};color:#fff;font-size:15.5px;font-weight:800;cursor:pointer;opacity:${estado === "buscando" ? .6 : 1};">
+        ${estado === "buscando" ? "Buscando…" : "Ver mis notas"}</button>
+      ${aviso && html`<div style="padding:10px 2px 0;font-size:14px;color:${estado === "corto" ? TINTA2 : SEMAFORO.rojo.tinta};">${aviso}</div>`}
+      ${varios && html`
+        <div style="margin-top:12px;font-size:14px;color:${TINTA2};">Hay ${varios.length} estudiantes con ese nombre. Elige el tuyo:</div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+          ${varios.map((id, i) => html`<button type="button" key=${id} onClick=${() => onElegir(id)} style="padding:10px 16px;border-radius:10px;border:1px solid ${BORDE};background:#fff;font-weight:700;cursor:pointer;color:${TINTA};">Opción ${i + 1}</button>`)}
+        </div>`}
+    </form>`;
+}
+
+/** Notas de un estudiante, en vivo. Si el id no existe, vuelve al buscador. */
+function MisNotas({ d, id, onCambiar }) {
+  const [f, setF] = useState(undefined);
+  useEffect(() => {
+    setF(undefined);
+    return escucharEstudiante(codigo, id, (x) => { if (x) setF({ ...x, id }); else onCambiar(); }, () => onCambiar());
+  }, [id]);
+  if (f === undefined) return html`<${Mensaje} titulo="Cargando tus notas…" texto="Un momento."/>`;
+  return html`<${Estudiante} d=${d} f=${f} onCambiar=${onCambiar}/>`;
 }
 
 function Estudiante({ d, f, onCambiar }) {
   const fin = notaFinal(d, f);
   const color = colorDe(d, fin);
   const sem = SEMAFORO[color];
-  const a = analizarEstudiante(d, f, d.filas, hoyLocal());
+  // Sin la lista del curso: cada actividad dice si ya se le calificó a alguien.
+  const calificadas = [{ v: Object.fromEntries(d.rejillas.flatMap(r => r.columnas.filter(c => c.calificada).map(c => [c.id, "1"]))) }];
+  const a = analizarEstudiante(d, f, calificadas, hoyLocal());
   const pendientes = GRUPOS.filter(([k]) => a[k].length);
   const etiqueta = color === "rojo" ? "Por debajo de " + fmtNum(d.aprobar) : color === "amarillo" ? "Aprobando" : color === "verde" ? "¡Muy bien!" : "Aún sin notas";
   return html`
@@ -100,7 +138,7 @@ function Estudiante({ d, f, onCambiar }) {
             <div key=${i} style="background:${bg};border-left:4px solid ${c};border-radius:10px;padding:11px 13px;margin-bottom:7px;">
               <div style="display:flex;gap:8px;align-items:baseline;">
                 <span style="flex:1;font-weight:800;font-size:15px;color:${TINTA};">${x.nombre}</span>
-                <span style="font-size:12px;font-weight:700;color:${c};white-space:nowrap;">${x.nota !== undefined ? "Nota " + fmtNum(x.nota) + " · " : ""}${x.fecha ? (k === "porRealizar" ? "Entrega " : "") + fechaCorta(x.fecha) : "Sin fecha"}</span>
+                <span style="font-size:12px;font-weight:700;color:${c};white-space:nowrap;">${x.nota !== undefined ? "Nota " + fmtNum(x.nota) + (x.detalle ? " (" + x.detalle + ")" : "") + " · " : ""}${x.fecha ? (k === "porRealizar" ? "Entrega " : "") + fechaCorta(x.fecha) : "Sin fecha"}</span>
               </div>
               <div style="font-size:12px;color:${TINTA3};margin-top:2px;">${x.rejilla}</div>
               ${x.descripcion && html`<div style="font-size:13.5px;color:${TINTA2};margin-top:6px;line-height:1.45;"><b>Qué debes entregar:</b> ${x.descripcion}</div>`}
@@ -142,7 +180,7 @@ function Todos({ d }) {
           <th style="${th}right:0;z-index:3;">Final</th>
         </tr></thead>
         <tbody>
-          ${d.filas.map(f => {
+          ${(d.filas || []).map(f => {
             const fin = notaFinal(d, f);
             const sem = SEMAFORO[colorDe(d, fin)];
             const td = "padding:7px 10px;border-bottom:1px solid oklch(93% 0.012 160);text-align:center;background:" + (sem ? sem.bg : PAPEL) + ";";
@@ -150,8 +188,8 @@ function Todos({ d }) {
               <td style="${td}text-align:left;font-weight:700;white-space:nowrap;position:sticky;left:0;">${f.nombre}</td>
               ${d.rejillas.flatMap(r => r.columnas.map(c => {
                 const v = f.v && f.v[c.id];
-                const n = numero(v);
-                return html`<td key=${c.id} style="${td}font-family:'IBM Plex Mono',monospace;color:${(n !== null && n < d.aprobar) || esNP(v) ? SEMAFORO.rojo.tinta : TINTA};">${v ? (n !== null ? fmtNum(n) : String(v).toUpperCase()) : ""}</td>`;
+                const { n, cods } = leerNota(v);
+                return html`<td key=${c.id} style="${td}font-family:'IBM Plex Mono',monospace;color:${(n !== null && n < d.aprobar) || esNP(v) ? SEMAFORO.rojo.tinta : TINTA};">${v ? (n !== null ? fmtNum(n) : String(v).toUpperCase()) : ""}${cods.length ? html`<sup style="font-size:.6em;color:${TINTA3};"> ${cods.join(" ")}</sup>` : ""}</td>`;
               }))}
               <td style="${td}font-family:'IBM Plex Mono',monospace;font-weight:800;position:sticky;right:0;color:${sem ? sem.tinta : TINTA3};">${fin === null ? "–" : fmtNum(fmt(fin))}</td>
             </tr>`;
@@ -177,7 +215,7 @@ function App() {
   if (d === undefined) return html`<${Mensaje} titulo="Cargando notas…" texto="Un momento."/>`;
   if (d === null) return html`<${Mensaje} titulo="Este enlace ya no está activo" texto="Pídele a tu docente el enlace o el código QR nuevo."/>`;
 
-  const f = sel && d.filas.find(x => x.id === sel);
+  const cambiar = () => { setSel(null); recordar(null); };
   const elegir = (id) => { setSel(id); recordar(id); window.scrollTo(0, 0); };
   const verTodos = vista === "todos" && d.completo;
   const tab = (id, t) => html`<button onClick=${() => setVista(id)} style="padding:8px 14px;border-radius:999px;border:none;font-size:13px;font-weight:800;cursor:pointer;
@@ -195,8 +233,8 @@ function App() {
       </header>
       <main style="max-width:${verTodos ? "none" : "640px"};margin:0 auto;padding:18px 14px 50px;">
         ${verTodos ? html`<${Todos} d=${d}/>`
-        : f ? html`<${Estudiante} d=${d} f=${f} onCambiar=${() => { setSel(null); recordar(null); }}/>`
-        : html`<${Buscar} d=${d} onElegir=${elegir}/>`}
+        : sel ? html`<${MisNotas} key=${sel} d=${d} id=${sel} onCambiar=${cambiar}/>`
+        : html`<${Buscar} onElegir=${elegir}/>`}
         <div style="margin-top:26px;text-align:center;font-size:12px;color:${TINTA3};line-height:1.5;">
           Aprueba con ${fmtNum(d.aprobar)} · Las notas se actualizan cuando tu docente guarda la planilla.<br/>Agenda Docente · Res Cogitans
         </div>

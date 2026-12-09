@@ -14,10 +14,12 @@
 //   - mejorar:        nota desde 2 hasta antes de la nota para aprobar;
 //   - calificada:     cualquier nota mayor que 0 (incluye las de volver a hacer y mejorar);
 //   - por realizar:   vacía y la actividad aún no se ha calificado a nadie.
+// Códigos (notas-calculo.js → leerNota): SE = pendiente, cuenta 0 (no presentada);
+// ET = entrega tarde, menos 0,7; BC = baja calidad, la mitad. El reporte los nombra.
 export const NOTA_REHACER = 2;   // menos de esto (y más de 0): volver a hacer
 import { DocPDF, A4, medir } from "../pdf.js";
 import { fechaCorta } from "./cursos-comun.js";
-import { numero } from "./notas-calculo.js";
+import { leerNota, notaDe } from "./notas-calculo.js";
 /** "NP", "N.P.", "np" = no presentó. */
 export const esNP = (v) => /^n\.?\s*p\.?$/i.test(String(v == null ? "" : v).trim());
 
@@ -26,8 +28,9 @@ export function analizarEstudiante(p, f, filas, hoy) {
   const calificadas = [], noPresentadas = [], rehacer = [], mejorar = [], porRealizar = [];
   p.rejillas.forEach(r => r.columnas.forEach(c => {
     const val = f.v && f.v[c.id];
-    const n = numero(val);
+    const { n, cods, detalle } = leerNota(val);
     const act = { rejilla: r.nombre, nombre: c.nombre, descripcion: (c.descripcion || "").trim(), fecha: c.fecha || "" };
+    if (detalle) { act.detalle = detalle; act.cods = cods.join(" "); }   // SE, ET, BC
     if (n !== null) {
       if (n <= 0) { noPresentadas.push({ ...act, nota: n }); return; }   // 0 = no la hizo
       calificadas.push({ ...act, nota: n });
@@ -35,8 +38,9 @@ export function analizarEstudiante(p, f, filas, hoy) {
       else if (n < aprobar) mejorar.push({ ...act, nota: n });
       return;
     }
+    if (cods.length) return;   // "ET" o "BC" sin número: entregada, falta la nota
     const yaSeCalifico = (c.fecha && c.fecha <= hoy) ||
-      filas.some(x => x.v && (numero(x.v[c.id]) !== null || esNP(x.v[c.id])));
+      filas.some(x => x.v && (notaDe(x.v[c.id]) !== null || esNP(x.v[c.id])));
     if (esNP(val) || yaSeCalifico) noPresentadas.push(act); else porRealizar.push(act);
   }));
   const porFecha = (a, b) => (a.fecha || "9999").localeCompare(b.fecha || "9999");
@@ -59,7 +63,7 @@ export function saludo() {
 export function mensajeReporte(d) {
   const b = (t) => "*" + t + "*";
   const linea = (a, prefijo) => "• " + a.nombre + " (" + a.rejilla +
-    (a.nota !== undefined ? ", nota " + coma(a.nota) : "") +
+    (a.nota !== undefined ? ", nota " + coma(a.nota) : "") + (a.detalle ? ", " + a.detalle : "") +
     (a.fecha ? ", " + prefijo + fechaCorta(a.fecha) : "") + ")" +
     (a.descripcion ? ": " + a.descripcion : "");
   const { noPresentadas, rehacer, mejorar, porRealizar } = d.analisis;
@@ -105,7 +109,7 @@ const TONOS = {
 };
 const AZUL = [0.2, 0.38, 0.62], NARANJA = [0.76, 0.38, 0.08];
 /** "Nota 1 · 17 nov 2026" (o solo la fecha si no hay nota). */
-const etiqueta = (a) => [a.nota !== undefined ? "Nota " + coma(a.nota) : "", a.fecha ? fechaCorta(a.fecha) : "Sin fecha"].filter(Boolean).join(" · ");
+const etiqueta = (a) => [a.nota !== undefined ? "Nota " + coma(a.nota) : "", a.detalle ? a.detalle.charAt(0).toUpperCase() + a.detalle.slice(1) : "", a.fecha ? fechaCorta(a.fecha) : "Sin fecha"].filter(Boolean).join(" · ");
 const fechaLarga = (ms) => new Date(ms).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
 const coma = (n) => String(n).replace(".", ",");
 
@@ -163,16 +167,34 @@ export function crearReportePDF(d) {
   y += altoTarjeta + 18;
 
   /* --- resumen --- */
-  const cajas = [[calificadas.length, "Calificadas", ACENTO], [noPresentadas.length, "No presentadas", TONOS.rojo.tinta],
-    [rehacer.length + mejorar.length, "Por corregir", NARANJA], [porRealizar.length, "Por realizar", AZUL]];
+  // Cada caja: número, nombre, qué significa y qué hacer (si hay alguna).
+  const cajas = [
+    [calificadas.length, "Calificadas", ACENTO, "Actividades que ya tienen nota.",
+      "Revise sus notas en la tabla de abajo.", "Aún no tiene notas."],
+    [noPresentadas.length, "No presentadas", TONOS.rojo.tinta, "No las entregó (nota 0 o SE).",
+      "Debe entregarlas cuanto antes.", "¡Va al día!"],
+    [rehacer.length + mejorar.length, "Por corregir", NARANJA, "Nota baja: volver a hacer o mejorar.",
+      "Debe corregirlas y entregarlas de nuevo.", "Nada por corregir."],
+    [porRealizar.length, "Por realizar", AZUL, "Próximas actividades del curso.",
+      "Prepárelas antes de la fecha de entrega.", "Sin actividades próximas."]
+  ];
   const anchoCaja = (ANCHO - 3 * 10) / 4;
+  const anchoTexto = anchoCaja - 24;
+  const textos = cajas.map(([n, , , que, hacer, nada]) => ({
+    que: pdf.partir(que, anchoTexto, 7.5, false),
+    hacer: pdf.partir(n > 0 ? hacer : nada, anchoTexto, 7.5, n > 0)
+  }));
+  const altoCaja = 52 + Math.max(...textos.map(t => (t.que.length + t.hacer.length) * 10)) + 8;
   cajas.forEach(([n, t, c], i) => {
     const x = M + i * (anchoCaja + 10);
-    pdf.rect(x, y, anchoCaja, 50, { borde: LINEA, grosor: 0.7 });
-    pdf.texto(String(n), x + 14, y + 26, { size: 19, bold: true, color: c });
-    pdf.texto(t, x + 14, y + 41, { size: 8.5, bold: true, color: TINTA2 });
+    pdf.rect(x, y, anchoCaja, altoCaja, { borde: LINEA, grosor: 0.7 });
+    pdf.texto(String(n), x + 12, y + 26, { size: 19, bold: true, color: c });
+    pdf.texto(t, x + 12, y + 41, { size: 8.5, bold: true, color: TINTA2 });
+    let yy = y + 56;
+    textos[i].que.forEach(l => { pdf.texto(l, x + 12, yy, { size: 7.5, color: SUAVE }); yy += 10; });
+    textos[i].hacer.forEach(l => { pdf.texto(l, x + 12, yy, { size: 7.5, bold: n > 0, color: n > 0 ? c : SUAVE }); yy += 10; });
   });
-  y += 50 + 30;
+  y += altoCaja + 30;
 
   const seccion = (titulo, color, sub) => {
     asegurar(70);
@@ -232,6 +254,7 @@ export function crearReportePDF(d) {
       pdf.texto(pdf.partir(a.rejilla, 150, 9, false)[0], cols.rej, y, { size: 9, color: TINTA2 });
       const baja = a.nota < d.aprobar;
       pdf.texto(coma(a.nota), cols.nota, y, { size: 10.5, bold: true, color: baja ? TONOS.rojo.tinta : TINTA, alinear: "der" });
+      if (a.cods) pdf.texto(a.cods, cols.nota - 30, y, { size: 7.5, bold: true, color: SUAVE, alinear: "der" });   // ET, BC
       y += alto;
     });
     pdf.linea(M, y - 11, M + ANCHO, y - 11, { color: LINEA, grosor: 0.6 });

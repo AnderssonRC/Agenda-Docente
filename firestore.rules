@@ -61,8 +61,9 @@ service cloud.firestore {
     }
 
     // ---- Notas en línea para estudiantes (Planilla de Notas) ----
-    // notas_publicas/{codigo}: copia de solo lectura de una planilla (nombres y
-    // notas; nunca datos del acudiente). Un enlace por planilla para todo el
+    // notas_publicas/{codigo}: datos generales de una planilla (actividades, sin la
+    // lista del curso salvo que el docente permita verla completa; nunca datos del
+    // acudiente). Las notas de cada estudiante van en la subcolección. Un enlace por planilla para todo el
     // periodo. Cualquiera con el enlace (código aleatorio de 20 caracteres) puede
     // LEERLA, sin cuenta; nadie puede listarlas. Solo el docente dueño y aprobado
     // la crea, la actualiza o la borra (al desactivar el enlace).
@@ -76,6 +77,23 @@ service cloud.firestore {
         && resource.data.dueno == request.auth.uid
         && request.resource.data.dueno == resource.data.dueno;
       allow delete: if request.auth != null && resource.data.dueno == request.auth.uid;
+
+      // Cada estudiante y cada nombre van en un documento aparte, para que nadie
+      // pueda ver la lista del curso: solo se abre el documento cuyo id ya se conoce
+      // (el nombre escrito o el enlace del reporte). Listar: solo el docente dueño.
+      // Crear, cambiar o borrar: solo el docente dueño de la planilla publicada.
+      match /{sub}/{id} {
+        allow get: if sub == 'estudiantes' || sub == 'claves';
+        allow list: if request.auth != null && resource.data.dueno == request.auth.uid;
+        allow create: if request.auth != null
+          && (sub == 'estudiantes' || sub == 'claves')
+          && request.resource.data.dueno == request.auth.uid
+          && get(/databases/$(database)/documents/notas_publicas/$(codigo)).data.dueno == request.auth.uid;
+        allow update: if request.auth != null
+          && resource.data.dueno == request.auth.uid
+          && request.resource.data.dueno == resource.data.dueno;
+        allow delete: if request.auth != null && resource.data.dueno == request.auth.uid;
+      }
     }
 
     // ---- Res Cogitans: aceptación de Términos y Condiciones ----
