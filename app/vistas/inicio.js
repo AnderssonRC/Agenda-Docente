@@ -16,6 +16,7 @@ import { claveNombre } from "./selector-estudiante.js";
 import { semaforo } from "./seguimiento.js";
 import { notaFinal, colorDe, unDecimal, aprobarDe, fmtNum } from "./notas-calculo.js";
 import { estadoPeriodo, regEnPeriodo, avancePeriodo, diasEntre } from "./cursos-comun.js";
+import { svgLinea, ICONO_MODULO } from "../iconos.js";
 
 /** Un curso tiene participación baja si menos de este porcentaje de sus estudiantes ha participado en el bimestre. */
 const PARTICIPACION_BAJA = 0.6;
@@ -31,17 +32,9 @@ const AZUL = "oklch(47% 0.15 245)", AZUL_BG = "oklch(95% 0.03 240)";
 const VERDE_MOD = "oklch(44% 0.11 160)", VERDE_MOD_BG = "oklch(95% 0.03 158)";
 
 /* ---------- íconos de línea (en vez de emojis) ---------- */
-const svg = (d, t = 22) => html`<svg width=${t} height=${t} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-export const ICONO_MODULO = {
-  // Libro abierto con marcador: planear la clase.
-  clases: (t) => svg(html`<path d="M12 6.6C9.6 5 6.6 4.6 3.5 5.2v13.3c3.1-.6 6.1-.2 8.5 1.4 2.4-1.6 5.4-2 8.5-1.4V5.2C17.4 4.6 14.4 5 12 6.6z"/><path d="M12 6.6v13.3"/><path d="M16 4.9v5l1.5-1 1.5 1V5"/>`, t),
-  // Mano levantada: participar.
-  participacion: (t) => svg(html`<path d="M8 12.5V6.8a1.5 1.5 0 013 0V11"/><path d="M11 10.5V4.8a1.5 1.5 0 013 0v5.7"/><path d="M14 10.5V6.3a1.5 1.5 0 013 0v7.2c0 4-2.6 6.8-6.3 6.8-2.4 0-4-1.1-5.3-3l-2.2-3.4a1.5 1.5 0 012.5-1.6L8 13.9"/>`, t),
-  // Estudiante con línea de progreso: seguimiento.
-  seguimiento: (t) => svg(html`<circle cx="8.5" cy="7.5" r="3.2"/><path d="M2.8 19.5c.6-3.3 2.9-5.3 5.7-5.3 1.3 0 2.4.4 3.3 1.1"/><path d="M14 18.5l2.6-2.8 2 1.8 3-3.6"/><path d="M19.6 13.9h2v2"/>`, t),
-  // Libreta de calificaciones con cuadrícula.
-  notas: (t) => svg(html`<rect x="4" y="3" width="16" height="18" rx="2.2"/><path d="M8.5 3v18"/><path d="M11.5 8h5.5M11.5 12h5.5M11.5 16h3"/><path d="M2.5 7h3M2.5 12h3M2.5 17h3"/>`, t)
-};
+// Los íconos de los módulos viven en app/iconos.js (también los usa la pantalla de ingreso).
+const svg = svgLinea;
+export { ICONO_MODULO };
 const ICONO = {
   inicio: svg(html`<path d="M3.5 10.5L12 4l8.5 6.5"/><path d="M5.5 9v10.5h13V9"/><path d="M10 19.5v-5.5h4v5.5"/>`, 19),
   asignaturas: svg(html`<path d="M4 19.5V5a1.5 1.5 0 011.5-1.5h3A1.5 1.5 0 0110 5v14.5"/><path d="M10 19.5V7.5A1.5 1.5 0 0111.5 6h2A1.5 1.5 0 0115 7.5v12"/><path d="M15.6 7.9l2.8-.7a1.5 1.5 0 011.8 1.1l2.4 9.7"/><path d="M2.5 19.5h19"/>`),

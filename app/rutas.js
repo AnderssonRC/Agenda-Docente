@@ -41,14 +41,14 @@ export const MODULOS = [
     emoji: "📒", tag: "Evaluación",
     band: "linear-gradient(135deg, oklch(66% 0.12 150), oklch(46% 0.1 168))",
     tagColor: "oklch(44% 0.11 160)",
-    cargar: () => import("./vistas/notas.js?v=20261217")   // ?v= : subir al cambiar la planilla (caché de GitHub Pages)
+    cargar: () => import("./vistas/notas.js?v=20261219")   // ?v= : subir al cambiar la planilla (caché de GitHub Pages)
   }
 ];
 
 export const RUTAS = {
-  "": { titulo: "Agenda Docente", cargar: () => import("./vistas/inicio.js?v=20261217") },
+  "": { titulo: "Agenda Docente", cargar: () => import("./vistas/inicio.js?v=20261219") },
   admin: { titulo: "Administración · Agenda Docente", soloAdmin: true, cargar: () => import("./vistas/admin.js") },
-  login: { titulo: "Agenda Docente · Ingreso", cargar: () => import("./vistas/login.js") },
+  login: { titulo: "Agenda Docente · Ingreso", cargar: () => import("./vistas/login.js?v=20261219") },
   // Mando externo de la proyección para estudiantes (#/mando?c=CODIGO).
   mando: { titulo: "Mando de proyección · Agenda Docente", cargar: () => import("./vistas/mando.js") }
 };

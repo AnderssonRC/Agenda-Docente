@@ -22,7 +22,7 @@ function RcIconosLicencia({ claro }) {
 
 // Única adaptación de estilo: esta app no define --font-display, así que se le da respaldo (Manrope, la letra de la app).
 const RC_MANIFIESTO_CSS = `
-.rc-pie{position:fixed;left:0;right:0;bottom:0;z-index:80;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
+.rc-pie{position:fixed;left:0;right:0;bottom:0;z-index:80;display:flex;box-sizing:border-box;min-height:calc(44px + env(safe-area-inset-bottom,0px));/* = RC_PIE_ALTO: tapa justo el espacio reservado */flex-wrap:wrap;align-items:center;justify-content:center;
   column-gap:14px;row-gap:2px;padding:7px 14px calc(7px + env(safe-area-inset-bottom,0px));cursor:pointer;
   background:rgba(11,14,11,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
   border-top:1px solid rgba(255,255,255,.08);color:#9AA396;font:600 12.5px/1.4 var(--font-display,'Manrope',system-ui,sans-serif);}
