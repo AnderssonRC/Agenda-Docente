@@ -118,12 +118,7 @@ export function ModuleHeader({ tema, titulo, children, compacto }) {
   return html`
     <header style="background:${tema.header};padding:14px clamp(16px,4vw,40px);">
       <div style="display:flex;align-items:center;gap:${compacto ? "10px" : "14px"};flex-wrap:${compacto ? "nowrap" : "wrap"};">
-        ${ctx.secundario ? html`
-          <button onClick=${cerrarDivision} class="h-c" style="display:flex;align-items:center;gap:6px;color:${tema.volver};--hc:${tema.volverHover};font-size:14px;font-weight:600;flex-shrink:0;background:none;border:none;cursor:pointer;padding:0;font-family:inherit;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-            Cerrar panel
-          </button>`
-        : html`
+        ${!ctx.secundario && html`
           <a href="#/" class="h-c" aria-label="Volver" title="Volver" style="display:flex;align-items:center;gap:6px;color:${tema.volver};--hc:${tema.volverHover};font-size:14px;font-weight:600;flex-shrink:0;${compacto ? "margin-left:-6px;padding:4px;" : ""}">
             <svg width=${compacto ? 20 : 16} height=${compacto ? 20 : 16} viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             ${!compacto && "Volver"}
@@ -136,6 +131,10 @@ export function ModuleHeader({ tema, titulo, children, compacto }) {
         ${children}
         ${ES_MODULO.has(ctx.ruta) && html`<${BotonBandeja} modulo=${ctx.ruta} tema=${tema}/>`}
         ${!ctx.secundario && html`<${BotonDividir} tema=${tema}/>`}
+        ${ctx.dividido && ctx.cerrar && html`
+          <button onClick=${ctx.cerrar} class="btn-cerrar-panel" data-tip="Cerrar" aria-label="Cerrar este panel" style="color:${tema.volver};">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+          </button>`}
       </div>
     </header>`;
 }

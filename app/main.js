@@ -207,8 +207,10 @@ function App() {
   if (ses.status === "cargando") return html`<${Splash}/>${marca}`;
 
   const ver = (mod, el) => !ocultos.has(mod + "." + el);
-  const ctxPrincipal = { dividido, secundario: false, ruta: nombre, ver: dividido ? ver : () => true };
-  const ctxSecundario = { dividido, secundario: true, ruta: segunda, ver };
+  // Cerrar el panel izquierdo deja el derecho como pantalla completa.
+  const cerrarPrincipal = () => { const otra = segunda; cerrarDivision(); location.hash = "#/" + otra; };
+  const ctxPrincipal = { dividido, secundario: false, ruta: nombre, ver: dividido ? ver : () => true, cerrar: dividido ? cerrarPrincipal : null };
+  const ctxSecundario = { dividido, secundario: true, ruta: segunda, ver, cerrar: cerrarDivision };
   const intercambiar = () => { const actual = nombre; location.hash = "#/" + segunda; abrirDivision(actual); };
 
   // La estructura es la misma con o sin división, para que el módulo

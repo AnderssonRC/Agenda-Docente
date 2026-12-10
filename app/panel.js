@@ -72,7 +72,8 @@ export const PanelCtx = createContext({
   dividido: false,
   secundario: false,
   ruta: "",
-  ver: () => true
+  ver: () => true,
+  cerrar: null   // en pantalla dividida: cierra este panel y deja el otro
 });
 
 /* ---------- estado de la división ---------- */

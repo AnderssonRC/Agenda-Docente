@@ -64,6 +64,21 @@
   .h-b:hover{border-color:var(--hb)!important;}
   .h-u:hover{text-decoration:underline;}
 
+  /* Botón "Cerrar panel" de la pantalla dividida (color por currentColor) */
+  .btn-cerrar-panel{position:relative;display:grid;place-items:center;flex-shrink:0;width:28px;height:28px;padding:0;border-radius:50%;
+    border:1px solid color-mix(in oklch, currentColor 28%, transparent);background:color-mix(in oklch, currentColor 10%, transparent);
+    cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease;}
+  .btn-cerrar-panel svg{transition:transform .25s ease;}
+  .btn-cerrar-panel:hover{background:oklch(58% 0.17 25);border-color:oklch(58% 0.17 25);color:#fff!important;}
+  .btn-cerrar-panel:hover svg{transform:rotate(90deg);}
+  .btn-cerrar-panel:active{transform:scale(.92);}
+  .btn-cerrar-panel:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
+  /* Globo "Cerrar" al acercar el mouse */
+  .btn-cerrar-panel::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);right:0;padding:4px 10px;border-radius:6px;
+    background:oklch(25% 0.02 55);color:oklch(97% 0.005 75);font-family:'Manrope',sans-serif;font-size:12px;font-weight:700;white-space:nowrap;
+    box-shadow:0 6px 16px oklch(20% 0.02 50 / 0.3);opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .15s ease,transform .15s ease;z-index:90;}
+  .btn-cerrar-panel:hover::after,.btn-cerrar-panel:focus-visible::after{opacity:1;transform:translateY(0);}
+
   /* Pantalla de bienvenida: se ve al instante y main.js la retira cuando la app está lista */
   #arranque{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,3.5vh,30px);padding:24px;box-sizing:border-box;text-align:center;
     background:radial-gradient(ellipse at 50% 42%, oklch(98% 0.02 75) 0%, oklch(95% 0.018 70) 55%, oklch(91% 0.025 60) 100%);transition:opacity .5s ease, visibility .5s;}
